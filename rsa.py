@@ -13,17 +13,33 @@ def setup_logger(log_level="INFO"):
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="RSA problem solver", formatter_class=argparse.RawTextHelpFormatter, description="Project CLI description.")
+    parser = argparse.ArgumentParser(
+        prog="RSA problem solver",
+        formatter_class=argparse.RawTextHelpFormatter,
+        description="Project CLI description.",
+    )
 
     # Action
-    parser.add_argument("action", type=str, choices=["solve"], help="Action to perform.")
+    parser.add_argument(
+        "command", type=str, choices=["solve"], help="Command to execute."
+    )
 
     # Required parameters
-    parser.add_argument("--input", type=str, required=True, help="Path to the input data.")
+    parser.add_argument(
+        "--input", type=str, required=True, help="Path to the input data."
+    )
 
     # Optional parameters
-    parser.add_argument("--output", type=str, default="output/", help="Path to the output directory.")
-    parser.add_argument("--log-level", type=str, choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"], default="INFO", help="Verbosity level.")
+    parser.add_argument(
+        "--output", type=str, default="output/", help="Path to the output directory."
+    )
+    parser.add_argument(
+        "--log-level",
+        type=str,
+        choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
+        default="INFO",
+        help="Verbosity level.",
+    )
 
     args = parser.parse_args()
 
@@ -39,7 +55,9 @@ def main():
         logger.info(f"Problem solving...")
 
         if not output_dir.exists():
-            logger.info(f"Output directory '{output_dir}' does not exist. Creating it...")
+            logger.info(
+                f"Output directory '{output_dir}' does not exist. Creating it..."
+            )
             output_dir.mkdir(parents=True, exist_ok=True)
 
         # TODO: call solver code.
@@ -56,7 +74,7 @@ def main():
         logger.info(f"Problem is solved and solution is uploaded!")
 
     else:
-        logger.error("Unknown action!")
+        logger.error("Unknown command!")
 
 
 if __name__ == "__main__":
