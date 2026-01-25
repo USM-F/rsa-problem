@@ -2,12 +2,6 @@
 
 Routing and Spectrum Allocation Problem (RSA) solver.
 
-## Installation
-
-```bash
-pip install rsa-solver
-```
-
 ## Usage
 
 ### CLI Interface
@@ -15,7 +9,7 @@ pip install rsa-solver
 Run the solver with help info:
 
 ```bash
-python3 main.py --help
+python3 rsa.py --help
 ```
 
 ## Testing
