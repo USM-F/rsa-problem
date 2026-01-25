@@ -24,7 +24,6 @@ class TestCLI(unittest.TestCase):
             command, capture_output=True, text=True, cwd=Path(__file__).parent
         )
         help_output = result.stdout
-        print("FFFF", help_output)
         logger.debug(help_output)
         self.assertEqual(result.returncode, 0)
         self.assertIn("RSA problem solver", help_output)
