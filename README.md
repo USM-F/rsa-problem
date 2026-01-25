@@ -1,2 +1,2 @@
 # rsa-problem
-Routing and Spectrum Allocation Problem
+Routing and Spectrum Allocation Problem  (RSA) solver
