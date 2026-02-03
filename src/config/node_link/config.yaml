@@ -1,0 +1,23 @@
+solver:
+  type: CP_SAT
+  time_limit_sec: 30.0
+  threads: 1
+  relative_gap: 0.0
+  random_seed: 0
+  enable_output: false
+
+model:
+  add_degree_constraints: true
+
+run:
+  root_dir: runs
+  mode: new
+  tag: node_link
+  copy_graph: true
+
+logging:
+  console_level: INFO
+  file_level: DEBUG
+
+io:
+  input_path: ""
