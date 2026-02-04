@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Tuple
 
-from src.signal_routing.node_link.data.graph import DirectedGraph
+from src.helpers.graph import DirectedGraph
 
 
 @dataclass(frozen=True)

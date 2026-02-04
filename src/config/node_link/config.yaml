@@ -1,23 +1,35 @@
 solver:
   type: CP_SAT
-  time_limit_sec: 30.0
-  threads: 1
-  relative_gap: 0.0
-  random_seed: 0
-  enable_output: false
+  time_limit_sec: 120.0
+  threads: 0
+  relative_gap: 0.00
+  random_seed: 42
+  enable_output: true
 
 model:
+  # Constraints.
   add_degree_constraints: true
+  add_flow_conservation_constraints: true
+  add_spectrum_non_overlap_constraints: true
+  add_makespan_constraints: true
+
+  # Objective terms.
+  add_path_length_of: true
+  add_spectrum_size_of: true
 
 run:
   root_dir: runs
   mode: new
   tag: node_link
-  copy_graph: true
+  copy_inputs: true
+  enable_visualization: true
 
 logging:
+  config_file: ../../logging/logging.yaml
   console_level: INFO
   file_level: DEBUG
 
 io:
-  input_path: ""
+  input_path: ../../../test/data/request_data/UKNet_40_110.txt
+  graph_path: ../../../test/data/UKNet_graph.txt
+  output_path: null

@@ -1,3 +1,5 @@
+"""Logging setup based on YAML config."""
+
 from __future__ import annotations
 
 import logging
@@ -8,9 +10,13 @@ from typing import Any, Dict
 from omegaconf import DictConfig, OmegaConf
 
 
-def setup_logging(run_dir: Path, cfg: DictConfig) -> logging.Logger:
-    """Configure console INFO logging + file DEBUG logging in run_dir."""
-    logging_cfg_path = Path(__file__).resolve().parents[1] / "logging" / "logging.yaml"
+def setup_logging(
+    run_dir: Path, cfg: DictConfig, *, config_dir: Path
+) -> logging.Logger:
+    """Configure logging using YAML config resolved from config_dir."""
+    logging_cfg_path = _resolve_from_config_dir(
+        config_dir, str(cfg.logging.config_file)
+    )
     raw_cfg = OmegaConf.load(logging_cfg_path)
     cfg_dict = OmegaConf.to_container(raw_cfg, resolve=True)
     if not isinstance(cfg_dict, dict):
@@ -24,6 +30,12 @@ def setup_logging(run_dir: Path, cfg: DictConfig) -> logging.Logger:
     )
     logging.config.dictConfig(cfg_dict)
     return logging.getLogger("rsa")
+
+
+def _resolve_from_config_dir(config_dir: Path, rel_or_abs: str) -> Path:
+    """Resolve a path relative to config_dir if not absolute."""
+    p = Path(rel_or_abs).expanduser()
+    return p if p.is_absolute() else (Path(config_dir) / p).resolve()
 
 
 def _patch_logging_config(

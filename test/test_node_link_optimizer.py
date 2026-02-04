@@ -6,12 +6,11 @@ Why these tests:
 - validate non-overlap is enforced on shared arcs (the key RSA constraint).
 """
 
-import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from src.signal_routing.node_link.data.io import load_instance_json
+from src.helpers.instance_io import load_instance
 from src.signal_routing.node_link.optimizer import solve_node_link
 
 
@@ -23,37 +22,33 @@ class TestNodeLinkOptimizer(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
 
-            graph_file = tmp_path / "g.txt"
+            graph_file = tmp_path / "g_graph.txt"
             graph_file.write_text(
                 "\n".join(
                     [
-                        "3 4",
+                        "3 2",
                         "0 1",
                         "1 2",
-                        "1 0",
-                        "2 1",
                     ]
                 )
                 + "\n",
                 encoding="utf-8",
             )
 
-            instance_file = tmp_path / "inst.json"
-            instance_file.write_text(
-                json.dumps(
-                    {
-                        "graph_file": graph_file.name,
-                        "spectrum_slots": 3,
-                        "demands": [
-                            {"id": "d0", "source": 0, "target": 2, "width": 2},
-                            {"id": "d1", "source": 0, "target": 2, "width": 1},
-                        ],
-                    }
-                ),
+            request_file = tmp_path / "g_2_3.txt"
+            request_file.write_text(
+                "\n".join(
+                    [
+                        "2 3",
+                        "0 2 2",
+                        "0 2 1",
+                    ]
+                )
+                + "\n",
                 encoding="utf-8",
             )
 
-            instance, _ = load_instance_json(instance_file)
+            instance, _ = load_instance(request_file, graph_file)
 
             class Cfg:
                 class solver:
@@ -66,6 +61,11 @@ class TestNodeLinkOptimizer(unittest.TestCase):
 
                 class model:
                     add_degree_constraints = True
+                    add_flow_conservation_constraints = True
+                    add_spectrum_non_overlap_constraints = True
+                    add_makespan_constraints = True
+                    add_path_length_of = True
+                    add_spectrum_size_of = True
 
             solution = solve_node_link(instance, Cfg, logger=_NullLogger())
 
@@ -78,7 +78,6 @@ class TestNodeLinkOptimizer(unittest.TestCase):
             d0 = next(d for d in solution["demands"] if d["id"] == "d0")
             d1 = next(d for d in solution["demands"] if d["id"] == "d1")
 
-            # Forced path uses two arcs; if the model had cycles/splitting this would often break.
             self.assertEqual(d0["arcs"], [(0, 1), (1, 2)])
             self.assertEqual(d1["arcs"], [(0, 1), (1, 2)])
 
@@ -91,4 +90,13 @@ class _NullLogger:
     """Minimal logger stub for core tests."""
 
     def debug(self, *args, **kwargs):
+        return
+
+    def info(self, *args, **kwargs):
+        return
+
+    def warning(self, *args, **kwargs):
+        return
+
+    def error(self, *args, **kwargs):
         return

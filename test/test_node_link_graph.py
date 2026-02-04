@@ -9,7 +9,7 @@ Why these tests:
 from pathlib import Path
 import unittest
 
-from src.signal_routing.node_link.data.graph import read_graph_txt
+from src.helpers.graph import read_graph_txt
 
 PROJECT_DATA = Path(__file__).parent / "data"
 

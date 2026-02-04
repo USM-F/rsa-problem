@@ -18,6 +18,8 @@ class RunPaths:
     config_file: Path
     solution_file: Path
     debug_log_file: Path
+    graph_png_file: Path
+    spectrum_png_file: Path
 
 
 def create_run_dir(root_dir: Path, mode: str, tag: str) -> Path:
@@ -47,13 +49,15 @@ def create_run_dir(root_dir: Path, mode: str, tag: str) -> Path:
 def build_run_paths(cfg: DictConfig) -> RunPaths:
     """Build all artifact paths for a run."""
     run_dir = create_run_dir(
-        Path(cfg.run.root_dir), str(cfg.run.mode), str(cfg.run.tag)
+        Path(str(cfg.run.root_dir)), str(cfg.run.mode), str(cfg.run.tag)
     )
     return RunPaths(
         run_dir=run_dir,
         config_file=run_dir / "config.yaml",
-        solution_file=run_dir / "solution.json",
+        solution_file=run_dir / "solution.txt",
         debug_log_file=run_dir / "debug.log",
+        graph_png_file=run_dir / "graph.png",
+        spectrum_png_file=run_dir / "spectrum.png",
     )
 
 
