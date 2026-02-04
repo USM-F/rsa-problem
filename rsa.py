@@ -45,7 +45,9 @@ def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
 
     sub = parser.add_subparsers(dest="command", required=True)
 
-    solve = sub.add_parser("solve-node-link", help="Solve RSA instance (node-link formulation).")
+    solve = sub.add_parser(
+        "solve-node-link", help="Solve RSA instance (node-link formulation)."
+    )
 
     solve.add_argument(
         "--input",
