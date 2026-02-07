@@ -5,6 +5,7 @@ import random
 DATA_PATH = Path(__file__).parent.joinpath("data")
 REQUEST_DATA_PATH = DATA_PATH.joinpath("request_data")
 
+
 def generate_distinct_pairs(d: int, n: int) -> List[Tuple[int, int]]:
     """
     Generate d distinct pairs from [1, ..., n] using uniform distribution.
