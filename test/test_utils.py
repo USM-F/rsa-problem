@@ -3,7 +3,7 @@ from unittest import TestCase
 from pathlib import Path
 import random
 
-import request_data_generator as rdg
+import experiments.request_data_generator as rdg
 
 DATA_PATH = Path(__file__).parent.joinpath("data")
 
@@ -178,7 +178,7 @@ class TestGenerator(TestCase):
                     params["seed"] = seed
 
                     rdg.generate_for_graph(
-                        graph_file, DATA_PATH, request_data_path, True, params
+                        graph_file, DATA_PATH, request_data_path, True, params=params
                     )
                     content[attempt] = sorted(
                         f.read_text() for f in request_data_path.iterdir()
