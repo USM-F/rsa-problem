@@ -1,10 +1,6 @@
 from typing import Optional, List, Tuple
-import sys
 from pathlib import Path
 import random
-
-DATA_PATH = Path(__file__).parent.joinpath("data")
-REQUEST_DATA_PATH = DATA_PATH.joinpath("request_data")
 
 
 def generate_distinct_pairs(d: int, n: int) -> List[Tuple[int, int]]:
@@ -39,10 +35,14 @@ def generate_from_values_list(values_list: List[int]) -> int:
 
 
 def generate_from_demands_and_FS(
-    name: str, node_number: int, demand_number: int, fs_number: int
+    name: str,
+    node_number: int,
+    demand_number: int,
+    fs_number: int,
+    request_data_path: Path,
 ) -> None:
     distinct_pairs = generate_distinct_pairs(demand_number, node_number)
-    with open(REQUEST_DATA_PATH / f"{name}_{demand_number}_{fs_number}.txt", "w") as f:
+    with open(request_data_path / f"{name}_{demand_number}_{fs_number}.txt", "w") as f:
         f.write(f"{demand_number} {fs_number}\n")
         for pair in distinct_pairs:
             demand_width = generate_from_values_list([1, 2, 4])
@@ -51,6 +51,8 @@ def generate_from_demands_and_FS(
 
 def generate_for_graph(
     graph_file: str,
+    data_path: Path,
+    request_data_path: Path,
     all: bool = True,
     demands: Optional[int] = None,
     fs: Optional[int] = None,
@@ -59,13 +61,18 @@ def generate_for_graph(
     if not all and (demands is None or fs is None):
         raise ValueError("If 'all' is False, both 'demands' and 'fs' must be provided.")
 
-    with open(DATA_PATH / graph_file, "r") as f:
+    with open(data_path / graph_file, "r") as f:
         first_line = f.readline().strip()
         node_number, _ = map(int, first_line.split())
 
+    default_demand_number_lists = [10, 20, 40]
     demand_number_lists = (
-        params.get("demand_number_lists", [10, 20, 40]) if params else [10, 20, 40]
+        params.get("demand_number_lists", default_demand_number_lists)
+        if params
+        else default_demand_number_lists
     )
+    if params and "seed" in params:
+        random.seed(params["seed"])
 
     if all:
         for demand_number in demand_number_lists:
@@ -76,8 +83,13 @@ def generate_for_graph(
                 2 * demand_number + 30,
             ]:
                 generate_from_demands_and_FS(
-                    graph_file[:-10], node_number, demand_number, fs_number
+                    graph_file[:-10],
+                    node_number,
+                    demand_number,
+                    fs_number,
+                    request_data_path,
                 )
-
     else:
-        generate_from_demands_and_FS(graph_file.split(".")[0], node_number, demands, fs)
+        generate_from_demands_and_FS(
+            graph_file.split(".")[0], node_number, demands, fs, request_data_path
+        )
