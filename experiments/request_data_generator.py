@@ -2,6 +2,8 @@ from typing import Optional, List, Tuple
 from pathlib import Path
 import random
 
+DATA_PATH = Path(__file__).parent.joinpath("data")
+REQUEST_DATA_PATH = DATA_PATH.joinpath("request_data")
 
 def generate_distinct_pairs(d: int, n: int) -> List[Tuple[int, int]]:
     """
@@ -51,8 +53,8 @@ def generate_from_demands_and_FS(
 
 def generate_for_graph(
     graph_file: str,
-    data_path: Path,
-    request_data_path: Path,
+    data_path: Path = DATA_PATH,
+    request_data_path: Path = REQUEST_DATA_PATH,
     all: bool = True,
     demands: Optional[int] = None,
     fs: Optional[int] = None,
