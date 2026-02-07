@@ -139,7 +139,7 @@ class TestGenerator(TestCase):
 
     def test_generate_for_graph_all_with_params(self):
         graph_file = "test_graph_small.txt"
-        params = {"seed": 42, "demand_number_lists": [5, 10]}
+        params = {"seed": 42, "demands_number_list": [5, 10]}
         with tempfile.TemporaryDirectory() as tmp_dir:
             request_data_path = Path(tmp_dir)
             rdg.generate_for_graph(
@@ -168,7 +168,7 @@ class TestGenerator(TestCase):
             self.assertEqual(content[0], "3 10")
 
     def test_generate_for_graph_seed_reproducible(self):
-        params = {"demand_number_lists": [3, 8]}
+        params = {"demands_number_list": [3, 8]}
         graph_file = "test_graph_small.txt"
         for seed in [0, 23, 42]:
             content = {}

@@ -65,17 +65,17 @@ def generate_for_graph(
         first_line = f.readline().strip()
         node_number, _ = map(int, first_line.split())
 
-    default_demand_number_lists = [10, 20, 40]
-    demand_number_lists = (
-        params.get("demand_number_lists", default_demand_number_lists)
+    default_demands_number_list = [10, 20, 40]
+    demands_number_list = (
+        params.get("demands_number_list", default_demands_number_list)
         if params
-        else default_demand_number_lists
+        else default_demands_number_list
     )
     if params and "seed" in params:
         random.seed(params["seed"])
 
     if all:
-        for demand_number in demand_number_lists:
+        for demand_number in demands_number_list:
             for fs_number in [
                 2 * demand_number,
                 2 * demand_number + 10,
