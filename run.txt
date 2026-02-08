@@ -1,0 +1,1 @@
+python3 rsa.py solve --input test/data/example_instance.json --run-mode overwrite --solver-type CP_SAT
