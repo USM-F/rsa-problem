@@ -8,12 +8,13 @@ from typing import Any, Dict, Iterable, List
 
 def write_solution_txt(solution: Dict[str, Any], path: Path) -> None:
     """Write a deterministic TXT solution with arcs and spectrum slots."""
-    lines: List[str] = []
-    lines.append(f"termination_reason: {solution.get('termination_reason')}")
-    lines.append(f"objective_value: {solution.get('objective_value')}")
-    lines.append(f"objective_raw_value: {solution.get('objective_raw_value')}")
-    lines.append(f"spectrum_size: {solution.get('spectrum_size')}")
-    lines.append("")
+    lines: List[str] = [
+        f"termination_reason: {solution.get('termination_reason')}",
+        f"objective_value: {solution.get('objective_value')}",
+        f"objective_raw_value: {solution.get('objective_raw_value')}",
+        f"spectrum_size: {solution.get('spectrum_size')}",
+        "",
+    ]
 
     for d in solution.get("demands", []):
         demand_id = d.get("id")

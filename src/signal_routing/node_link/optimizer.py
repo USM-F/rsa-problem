@@ -37,6 +37,14 @@ def solve_node_link(
 
     model = mathopt.Model(name="rsa_node_link")
 
+    log.info(
+        "Building model: demands=%d nodes=%d arcs=%d slots=%d",
+        len(instance.demands),
+        instance.graph.num_nodes,
+        len(instance.graph.arcs),
+        instance.spectrum_slots,
+    )
+
     var = NodeLinkVariables(
         y=add_flow_variables(model, instance),
         l=add_left_slot_variables(model, instance),
@@ -62,13 +70,9 @@ def solve_node_link(
     params = _build_solve_params(cfg, enable_output=True)
     capture_level = logging.INFO if show_solver_output else logging.DEBUG
 
-    log.debug(
-        "Solving: solver=%s demands=%d nodes=%d arcs=%d slots=%d flags=%s show_solver_output=%s",
+    log.info(
+        "Solving: solver=%s flags=%s show_output=%s",
         solver_type,
-        len(instance.demands),
-        instance.graph.num_nodes,
-        len(instance.graph.arcs),
-        instance.spectrum_slots,
         flags,
         show_solver_output,
     )
@@ -88,11 +92,12 @@ def solve_node_link(
         has_primary_c=flags["add_spectrum_size_of"],
         logger=log,
     )
-    log.debug(
-        "Solve done: reason=%s primary_obj=%s raw_obj=%s",
+    log.info(
+        "Solve done: reason=%s primary_obj=%s raw_obj=%s spectrum_size=%s",
         solution.get("termination_reason"),
         solution.get("objective_value"),
         solution.get("objective_raw_value"),
+        solution.get("spectrum_size"),
     )
     return solution
 
@@ -237,22 +242,10 @@ def _build_solution(
         values = result.variable_values()
     except ValueError:
         logger.info("No primal solution available (termination: %s).", reason)
-        return {
-            "termination_reason": reason,
-            "objective_value": None,
-            "objective_raw_value": obj_raw,
-            "spectrum_size": None,
-            "demands": [],
-        }
+        return _empty_solution(reason, obj_raw)
 
     if not values:
-        return {
-            "termination_reason": reason,
-            "objective_value": None,
-            "objective_raw_value": obj_raw,
-            "spectrum_size": None,
-            "demands": [],
-        }
+        return _empty_solution(reason, obj_raw)
 
     c_val = int(round(values.get(var.c, 0.0)))
     demands_out = [
@@ -267,6 +260,17 @@ def _build_solution(
         "objective_raw_value": obj_raw,
         "spectrum_size": c_val,
         "demands": demands_out,
+    }
+
+
+def _empty_solution(reason: str, obj_raw: Optional[float]) -> Dict[str, Any]:
+    """Return an empty solution dict for infeasible/no-solution cases."""
+    return {
+        "termination_reason": reason,
+        "objective_value": None,
+        "objective_raw_value": obj_raw,
+        "spectrum_size": None,
+        "demands": [],
     }
 
 
