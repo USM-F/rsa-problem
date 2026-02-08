@@ -52,28 +52,33 @@ def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
     solve.add_argument(
         "--input",
         default=None,
-        help="Path to request TXT (optional if defined in config).",
+        help="Request TXT file path (overrides --requests-dir/--request-name).",
     )
     solve.add_argument(
         "--graph",
         default=None,
-        help="Path to graph TXT (optional; can be inferred from request or provided via config).",
+        help="Graph TXT file path (overrides --graphs-dir/--graph-name).",
     )
 
     solve.add_argument(
-        "--data-dir",
+        "--requests-dir",
         default=None,
-        help="Input data directory containing '<graph>.txt' and 'request_data/<request>.txt'.",
+        help="Directory containing request TXT files (separate from graphs).",
+    )
+    solve.add_argument(
+        "--graphs-dir",
+        default=None,
+        help="Directory containing graph TXT files (separate from requests).",
     )
     solve.add_argument(
         "--graph-name",
         default=None,
-        help="Graph TXT file name inside --data-dir (e.g. ARPANET_graph.txt).",
+        help="Graph TXT file name inside --graphs-dir (e.g. ARPANET_graph.txt).",
     )
     solve.add_argument(
         "--request-name",
         default=None,
-        help="Request TXT file name inside --data-dir/request_data (e.g. ARPANET_10_20.txt).",
+        help="Request TXT file name inside --requests-dir (e.g. ARPANET_10_20.txt).",
     )
 
     solve.add_argument(
@@ -97,7 +102,7 @@ def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
     solve.add_argument(
         "--solver-type",
         default=None,
-        help="Override solver.type (e.g. CP_SAT, GSCIP, GUROBI).",
+        help="Override solver.type (e.g. CP_SAT, SCIP, GUROBI).",
     )
     solve.add_argument(
         "--time-limit-sec",
@@ -126,7 +131,7 @@ def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
     solve.add_argument(
         "--enable-output",
         action="store_true",
-        help="Enable solver output (overrides solver.enable_output=true).",
+        help="Show solver output on console (overrides solver.enable_output=true).",
     )
     solve.add_argument(
         "--visualize",
@@ -176,37 +181,29 @@ def _build_overrides(args: argparse.Namespace) -> List[str]:
 
 
 def _resolve_request_path(args: argparse.Namespace) -> Optional[Path]:
-    """Resolve request path from either --input or --data-dir/--request-name."""
+    """Resolve request path from --input or folder+name arguments."""
     if args.input is not None:
         return Path(args.input).expanduser().resolve()
 
-    if args.data_dir is None or args.request_name is None:
-        return None
+    if args.requests_dir is not None and args.request_name is not None:
+        req_dir = Path(args.requests_dir).expanduser().resolve()
+        req = Path(args.request_name)
+        return req.resolve() if req.is_absolute() else (req_dir / req.name).resolve()
 
-    data_dir = Path(args.data_dir).expanduser().resolve()
-    req = Path(args.request_name)
-
-    if req.is_absolute():
-        return req.resolve()
-    if len(req.parts) > 1:
-        return (data_dir / req).resolve()
-    return (data_dir / "request_data" / req.name).resolve()
+    return None
 
 
 def _resolve_graph_path(args: argparse.Namespace) -> Optional[Path]:
-    """Resolve graph path from either --graph or --data-dir/--graph-name."""
+    """Resolve graph path from --graph or folder+name arguments."""
     if args.graph is not None:
         return Path(args.graph).expanduser().resolve()
 
-    if args.data_dir is None or args.graph_name is None:
-        return None
+    if args.graphs_dir is not None and args.graph_name is not None:
+        graphs_dir = Path(args.graphs_dir).expanduser().resolve()
+        g = Path(args.graph_name)
+        return g.resolve() if g.is_absolute() else (graphs_dir / g.name).resolve()
 
-    data_dir = Path(args.data_dir).expanduser().resolve()
-    g = Path(args.graph_name)
-
-    if g.is_absolute():
-        return g.resolve()
-    return (data_dir / g).resolve()
+    return None
 
 
 if __name__ == "__main__":

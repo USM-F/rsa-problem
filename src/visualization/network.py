@@ -23,7 +23,7 @@ def plot_solution_graph_png(
 ) -> None:
     """Plot the network and highlight per-demand used arcs with different colors."""
     g = nx.DiGraph()
-    g.add_nodes_from(range(instance.graph.num_nodes))
+    g.add_nodes_from(range(1, instance.graph.num_nodes + 1))
     for arc in instance.graph.arcs:
         g.add_edge(arc.tail, arc.head)
 

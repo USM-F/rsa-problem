@@ -33,7 +33,7 @@ def add_path_degree_constraints(
             expr=in_t, lb=1.0, ub=1.0, name=f"deg_in_target_d{d}"
         )
 
-        for v in range(g.num_nodes):
+        for v in range(1, g.num_nodes + 1):
             if v in (s, t):
                 continue
             in_v = sum(var.y[(d, e)] for e in g.incoming[v])

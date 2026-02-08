@@ -7,7 +7,7 @@ import os
 import sys
 import threading
 from contextlib import contextmanager
-from typing import Dict, Iterator, List, Tuple
+from typing import Dict, Iterator, List
 
 
 def _iter_std_stream_handlers() -> List[logging.StreamHandler]:
@@ -55,7 +55,7 @@ def capture_solver_output(
     logger: logging.Logger,
     *,
     enabled: bool,
-    level: int = logging.INFO,
+    level: int = logging.DEBUG,
     prefix: str = "",
 ) -> Iterator[None]:
     """Capture process stdout/stderr (fd 1/2) and forward it to logger."""
@@ -71,22 +71,20 @@ def capture_solver_output(
     safe_stdout = os.fdopen(os.dup(stdout_dup), "w", buffering=1, encoding="utf-8")
     safe_stderr = os.fdopen(os.dup(stderr_dup), "w", buffering=1, encoding="utf-8")
 
-    r_fd = -1
     t: threading.Thread | None = None
     try:
         for h in handlers:
-            if h.stream is sys.stderr:
-                h.setStream(safe_stderr)
-            else:
-                h.setStream(safe_stdout)
+            h.setStream(safe_stderr if h.stream is sys.stderr else safe_stdout)
 
-        r_fd, w_fd = os.pipe()
-        os.dup2(w_fd, 1)
-        os.dup2(w_fd, 2)
-        os.close(w_fd)
+        read_fd, write_fd = os.pipe()
+        os.dup2(write_fd, 1)
+        os.dup2(write_fd, 2)
+        os.close(write_fd)
 
         t = threading.Thread(
-            target=_pump_fd_lines, args=(r_fd, logger, level, prefix), daemon=True
+            target=_pump_fd_lines,
+            args=(read_fd, logger, level, prefix),
+            daemon=True,
         )
         t.start()
 

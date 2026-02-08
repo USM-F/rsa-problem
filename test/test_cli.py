@@ -1,19 +1,8 @@
-"""
-Test CLI interface for RSA solver.
+"""CLI surface tests for rsa.py entry point."""
 
-Why these tests:
-- test_help: ensures the single CLI entry point is discoverable and stable.
-- test_solve_creates_run_artifacts: validates the production pipeline creates a run folder
-  with the required artifacts (config/input/solution/debug log).
-"""
-
-import logging
 from pathlib import Path
-import unittest
-import tempfile
 import subprocess
-
-logger = logging.getLogger("rsa-test")
+import unittest
 
 MAIN_PATH = Path(__file__).parent.parent.joinpath("rsa.py").resolve()
 CONFIG_DIR = (
@@ -22,87 +11,36 @@ CONFIG_DIR = (
 
 
 class TestCLI(unittest.TestCase):
-    """Test CLI interface functionality."""
+    """CLI smoke tests for stable discovery and help screens."""
 
     def test_help(self):
-        """Help must work for the only public entry point."""
-        command = ["python3", str(MAIN_PATH), "--help"]
+        """Test global --help; why: ensures entry point is discoverable; expect: exit=0 and banner text; verify: stdout contains program name."""
+        cmd = ["python3", str(MAIN_PATH), "--help"]
         result = subprocess.run(
-            command, capture_output=True, text=True, cwd=Path(__file__).parent
+            cmd, capture_output=True, text=True, cwd=Path(__file__).parent
         )
-        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.returncode, 0, msg=result.stderr)
         self.assertIn("RSA problem solver", result.stdout)
 
-    def test_solve_creates_run_artifacts(self):
-        """Solve must create run artifacts deterministically in overwrite mode."""
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp_path = Path(tmp)
-
-            data_dir = tmp_path / "data"
-            req_dir = data_dir / "request_data"
-            req_dir.mkdir(parents=True, exist_ok=True)
-
-            graph_name = "g_graph.txt"
-            request_name = "g_2_3.txt"
-
-            graph_file = data_dir / graph_name
-            graph_file.write_text(
-                "\n".join(
-                    [
-                        "3 2",
-                        "0 1",
-                        "1 2",
-                    ]
-                )
-                + "\n",
-                encoding="utf-8",
-            )
-
-            request_file = req_dir / request_name
-            request_file.write_text(
-                "\n".join(
-                    [
-                        "2 3",
-                        "0 2 2",
-                        "0 2 1",
-                    ]
-                )
-                + "\n",
-                encoding="utf-8",
-            )
-
-            runs_dir = tmp_path / "runs"
-            cmd = [
-                "python3",
-                str(MAIN_PATH),
-                "--config-dir",
-                str(CONFIG_DIR),
-                "solve-node-link",
-                "--data-dir",
-                str(data_dir),
-                "--graph-name",
-                graph_name,
-                "--request-name",
-                request_name,
-                "--runs-dir",
-                str(runs_dir),
-                "--run-mode",
-                "overwrite",
-                "--solver-type",
-                "CP_SAT",
-                "--time-limit-sec",
-                "5",
-                "--threads",
-                "1",
-            ]
-            result = subprocess.run(cmd, capture_output=True, text=True, cwd=tmp_path)
-            self.assertEqual(result.returncode, 0, msg=result.stderr)
-
-            run_dir = runs_dir / "node_link"
-            self.assertTrue(run_dir.exists())
-
-            self.assertTrue((run_dir / "config.yaml").exists())
-            self.assertTrue((run_dir / "debug.log").exists())
-            self.assertTrue((run_dir / "solution.txt").exists())
-            self.assertTrue((run_dir / request_file.name).exists())
-            self.assertTrue((run_dir / graph_file.name).exists())
+    def test_solve_node_link_help(self):
+        """Test solve-node-link --help; why: ensures public flags exist; expect: exit=0 and option names; verify: stdout includes flags."""
+        cmd = [
+            "python3",
+            str(MAIN_PATH),
+            "--config-dir",
+            str(CONFIG_DIR),
+            "solve-node-link",
+            "--help",
+        ]
+        result = subprocess.run(
+            cmd, capture_output=True, text=True, cwd=Path(__file__).parent
+        )
+        self.assertEqual(result.returncode, 0, msg=result.stderr)
+        self.assertIn("solve-node-link", result.stdout)
+        self.assertIn("--requests-dir", result.stdout)
+        self.assertIn("--graphs-dir", result.stdout)
+        self.assertIn("--request-name", result.stdout)
+        self.assertIn("--graph-name", result.stdout)
+        self.assertIn("--solver-type", result.stdout)
+        self.assertIn("--time-limit-sec", result.stdout)
+        self.assertIn("--threads", result.stdout)

@@ -7,7 +7,7 @@ import logging
 from pathlib import Path
 from typing import List, Set, Tuple
 
-from src.helpers.text_parsing import infer_index_offset, parse_two_ints, read_data_lines
+from src.helpers.text_parsing import parse_two_ints, read_data_lines
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +22,7 @@ class Arc:
 
 @dataclass(frozen=True)
 class DirectedGraph:
-    """Directed graph with adjacency by arc indices."""
+    """Directed graph with adjacency by arc indices (1-based nodes)."""
 
     num_nodes: int
     arcs: Tuple[Arc, ...]
@@ -31,7 +31,7 @@ class DirectedGraph:
 
 
 def read_graph_txt(path: Path) -> DirectedGraph:
-    """Read a graph TXT link list and return a 0-based bidirected DirectedGraph."""
+    """Read a graph TXT link list and return a 1-based bidirected DirectedGraph."""
     lines = read_data_lines(path)
     num_nodes, num_links = parse_two_ints(lines[0], path, ctx="header")
     if num_nodes <= 0:
@@ -49,20 +49,16 @@ def read_graph_txt(path: Path) -> DirectedGraph:
         parse_two_ints(line, path, ctx=f"link line {i}")
         for i, line in enumerate(link_lines, start=1)
     ]
-    node_ids = [u for u, _ in raw_links] + [v for _, v in raw_links]
-    offset = infer_index_offset(node_ids, num_nodes, path, ctx="graph", logger=logger)
-    links = [(u - offset, v - offset) for u, v in raw_links]
 
-    arcs = _make_bidirected_arcs_from_links(links, num_nodes, path)
+    arcs = _make_bidirected_arcs_from_links(raw_links, num_nodes, path)
     outgoing, incoming = _build_adjacency(num_nodes, arcs)
 
     logger.debug(
-        "Graph loaded: path=%s nodes=%d links=%d arcs=%d offset=%d",
+        "Graph loaded: path=%s nodes=%d links=%d arcs=%d",
         path,
         num_nodes,
         num_links,
         len(arcs),
-        offset,
     )
     return DirectedGraph(
         num_nodes=num_nodes,
@@ -81,7 +77,7 @@ def _make_bidirected_arcs_from_links(
     arcs: List[Arc] = []
 
     for i, (u, v) in enumerate(links, start=1):
-        if not (0 <= u < num_nodes) or not (0 <= v < num_nodes):
+        if not (1 <= u <= num_nodes) or not (1 <= v <= num_nodes):
             raise ValueError(f"Link out of range in {path} at line {i}: ({u}, {v})")
         if u == v:
             raise ValueError(f"Self-loops are not allowed in {path}: ({u}, {v})")
@@ -103,8 +99,8 @@ def _build_adjacency(
     num_nodes: int, arcs: List[Arc]
 ) -> Tuple[Tuple[Tuple[int, ...], ...], Tuple[Tuple[int, ...], ...]]:
     """Build outgoing/incoming adjacency lists by arc index."""
-    outgoing: List[List[int]] = [[] for _ in range(num_nodes)]
-    incoming: List[List[int]] = [[] for _ in range(num_nodes)]
+    outgoing: List[List[int]] = [[] for _ in range(num_nodes + 1)]
+    incoming: List[List[int]] = [[] for _ in range(num_nodes + 1)]
     for e, arc in enumerate(arcs):
         outgoing[arc.tail].append(e)
         incoming[arc.head].append(e)

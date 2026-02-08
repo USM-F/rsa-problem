@@ -6,7 +6,7 @@ import logging
 from pathlib import Path
 from typing import Any, Iterable, Optional, Tuple
 
-from omegaconf import DictConfig
+from omegaconf import DictConfig, OmegaConf
 
 from src.helpers.config_loader import load_node_link_config
 from src.helpers.instance_io import load_instance
@@ -19,8 +19,10 @@ from src.helpers.run_manager import (
 from src.helpers.solution_io import write_solution_txt
 from src.helpers.stage_timer import stage
 from src.signal_routing.node_link.optimizer import solve_node_link
-from src.vizualization.network import plot_solution_graph_png
-from src.vizualization.spectrum import plot_spectrum_usage_png
+from src.visualization.network import plot_solution_graph_png
+from src.visualization.spectrum import plot_spectrum_usage_png
+
+logger = logging.getLogger(__name__)
 
 
 def run_solve(
@@ -35,17 +37,22 @@ def run_solve(
     )
 
     run_paths = build_run_paths(cfg)
-    logger = setup_logging(run_paths.run_dir, cfg, config_dir=Path(config_dir))
-    logger.info("Run directory: %s", run_paths.run_dir)
-    logger.info("Visualization enabled: %s", bool(cfg.run.enable_visualization))
+    log = setup_logging(run_paths.run_dir, cfg, config_dir=Path(config_dir))
+    log.info("Run directory: %s", run_paths.run_dir)
+    log.info("Visualization enabled: %s", bool(cfg.run.enable_visualization))
 
     try:
-        with stage(logger, "resolve-io"):
+        with stage(log, "resolve-io"):
             request_path, graph_path_override, output_path = _resolve_io_paths(
                 cfg, config_dir=Path(config_dir)
             )
+            log.info("Request file: %s", request_path)
+            if graph_path_override is not None:
+                log.info("Graph file override: %s", graph_path_override)
+            if output_path is not None:
+                log.info("Extra output file: %s", output_path)
 
-        with stage(logger, "data-preparation"):
+        with stage(log, "data-preparation"):
             instance, resolved_graph_path = load_instance(
                 request_path, graph_path_override
             )
@@ -57,39 +64,39 @@ def run_solve(
             output_path=output_path,
         )
 
-        with stage(logger, "save-config"):
+        with stage(log, "save-config"):
             save_resolved_config(cfg, run_paths.config_file)
 
         if bool(cfg.run.copy_inputs):
-            with stage(logger, "copy-inputs"):
+            with stage(log, "copy-inputs"):
                 copy_input_file(request_path, run_paths.run_dir)
                 copy_input_file(resolved_graph_path, run_paths.run_dir)
 
-        with stage(logger, "optimization"):
-            solution = solve_node_link(instance, cfg, logger=logger)
+        with stage(log, "optimization"):
+            solution = solve_node_link(instance, cfg, logger=log)
 
-        with stage(logger, "save-solution"):
+        with stage(log, "save-solution"):
             write_solution_txt(solution, run_paths.solution_file)
             if output_path is not None:
                 write_solution_txt(solution, output_path)
 
         if bool(cfg.run.enable_visualization):
-            with stage(logger, "visualization"):
+            with stage(log, "visualization"):
                 plot_solution_graph_png(instance, solution, run_paths.graph_png_file)
                 plot_spectrum_usage_png(instance, solution, run_paths.spectrum_png_file)
                 _assert_file_created(run_paths.graph_png_file, "graph.png")
                 _assert_file_created(run_paths.spectrum_png_file, "spectrum.png")
 
-        logger.info("Termination: %s", solution.get("termination_reason"))
-        logger.info("Objective (primary): %s", solution.get("objective_value"))
-        logger.info("Objective (raw): %s", solution.get("objective_raw_value"))
-        logger.info("Spectrum size: %s", solution.get("spectrum_size"))
-        logger.info("Solution file: %s", run_paths.solution_file)
+        log.info("Termination: %s", solution.get("termination_reason"))
+        log.info("Objective (primary): %s", solution.get("objective_value"))
+        log.info("Objective (raw): %s", solution.get("objective_raw_value"))
+        log.info("Spectrum size: %s", solution.get("spectrum_size"))
+        log.info("Solution file: %s", run_paths.solution_file)
         return 0
 
     except Exception as exc:
-        logger.error("Run failed: %s", exc)
-        logger.debug("Traceback:", exc_info=True)
+        log.error("Run failed: %s", exc)
+        log.debug("Traceback:", exc_info=True)
         return 1
 
 
@@ -103,31 +110,45 @@ def _resolve_io_paths(
     cfg: DictConfig, *, config_dir: Path
 ) -> Tuple[Path, Optional[Path], Optional[Path]]:
     """Resolve request/graph/output paths (relative paths are resolved from config_dir)."""
-    data_dir = _optional_str(cfg, "io.data_dir")
+    graphs_dir_raw = _optional_str(cfg, "io.graphs_dir")
+    requests_dir_raw = _optional_str(cfg, "io.requests_dir")
+
+    data_dir_raw = _optional_str(cfg, "io.data_dir")
     request_name = _optional_str(cfg, "io.request_name")
     graph_name = _optional_str(cfg, "io.graph_name")
 
-    input_path_raw = _optional_str(cfg, "io.input_path")
+    input_path_raw = _optional_str(cfg, "io.input_path") or _optional_str(
+        cfg, "io.requests_path"
+    )
     graph_path_raw = _optional_str(cfg, "io.graph_path")
     output_path_raw = _optional_str(cfg, "io.output_path")
 
-    data_dir_path = (
-        _resolve_from_base(config_dir, data_dir) if data_dir is not None else None
+    graphs_dir = (
+        _resolve_from_base(config_dir, graphs_dir_raw) if graphs_dir_raw else None
     )
+    requests_dir = (
+        _resolve_from_base(config_dir, requests_dir_raw) if requests_dir_raw else None
+    )
+    data_dir = _resolve_from_base(config_dir, data_dir_raw) if data_dir_raw else None
 
     if input_path_raw is not None:
         request_path = _resolve_from_base(config_dir, input_path_raw)
-    elif data_dir_path is not None and request_name is not None:
+    elif requests_dir is not None and request_name is not None:
+        req = Path(request_name)
+        request_path = (
+            req.resolve() if req.is_absolute() else (requests_dir / req.name).resolve()
+        )
+    elif data_dir is not None and request_name is not None:
         req = Path(request_name)
         request_path = (
             req.resolve()
             if req.is_absolute()
-            else (data_dir_path / "request_data" / req.name).resolve()
+            else (data_dir / "request_data" / req.name).resolve()
         )
     else:
         raise ValueError(
-            "Missing request input: set io.input_path or (io.data_dir and io.request_name), "
-            "or pass --input / --data-dir + --request-name in CLI."
+            "Missing request input: set io.input_path or (io.requests_dir and io.request_name), "
+            "or use legacy (io.data_dir and io.request_name)."
         )
 
     if not request_path.exists():
@@ -135,11 +156,12 @@ def _resolve_io_paths(
 
     if graph_path_raw is not None:
         graph_path = _resolve_from_base(config_dir, graph_path_raw)
-    elif data_dir_path is not None and graph_name is not None:
+    elif graphs_dir is not None and graph_name is not None:
         g = Path(graph_name)
-        graph_path = (
-            g.resolve() if g.is_absolute() else (data_dir_path / g.name).resolve()
-        )
+        graph_path = g.resolve() if g.is_absolute() else (graphs_dir / g.name).resolve()
+    elif data_dir is not None and graph_name is not None:
+        g = Path(graph_name)
+        graph_path = g.resolve() if g.is_absolute() else (data_dir / g.name).resolve()
     else:
         graph_path = None
 
@@ -151,6 +173,8 @@ def _resolve_io_paths(
         if output_path_raw is not None
         else None
     )
+    if output_path is not None and output_path.exists() and output_path.is_dir():
+        output_path = output_path / "solution.txt"
 
     return request_path, graph_path, output_path
 
@@ -162,11 +186,15 @@ def _patch_cfg_io_paths(
     graph_path: Path,
     output_path: Optional[Path],
 ) -> None:
-    """Patch cfg.io paths to absolute strings for reproducible saved config."""
-    if hasattr(cfg, "io"):
-        cfg.io.input_path = str(request_path)
-        cfg.io.graph_path = str(graph_path)
-        cfg.io.output_path = str(output_path) if output_path is not None else None
+    """Patch cfg.io paths as absolute strings for reproducible saved config."""
+    OmegaConf.update(cfg, "io.input_path", str(request_path), force_add=True)
+    OmegaConf.update(cfg, "io.graph_path", str(graph_path), force_add=True)
+    OmegaConf.update(
+        cfg,
+        "io.output_path",
+        str(output_path) if output_path is not None else None,
+        force_add=True,
+    )
 
 
 def _optional_str(cfg: DictConfig, dotted: str) -> Optional[str]:

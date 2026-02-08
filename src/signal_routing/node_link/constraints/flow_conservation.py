@@ -12,7 +12,7 @@ def add_flow_conservation(
     """Add flow conservation equalities for each demand and node."""
     g = instance.graph
     for d, demand in enumerate(instance.demands):
-        for v in range(g.num_nodes):
+        for v in range(1, g.num_nodes + 1):
             inflow = sum(var.y[(d, e)] for e in g.incoming[v])
             outflow = sum(var.y[(d, e)] for e in g.outgoing[v])
 

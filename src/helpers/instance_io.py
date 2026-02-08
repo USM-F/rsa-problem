@@ -7,12 +7,7 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 
 from src.helpers.graph import DirectedGraph, read_graph_txt
-from src.helpers.text_parsing import (
-    infer_index_offset,
-    parse_three_ints,
-    parse_two_ints,
-    read_data_lines,
-)
+from src.helpers.text_parsing import parse_three_ints, parse_two_ints, read_data_lines
 from src.signal_routing.node_link.data.instance import Demand, RsaInstance
 
 logger = logging.getLogger(__name__)
@@ -61,19 +56,14 @@ def load_instance_request_txt(
         parse_three_ints(line, request_path, ctx=f"demand line {i}")
         for i, line in enumerate(demand_lines, start=1)
     ]
-    node_ids = [s for s, _, _ in raw_demands] + [t for _, t, _ in raw_demands]
-    offset = infer_index_offset(
-        node_ids, graph.num_nodes, request_path, ctx="request", logger=logger
-    )
 
-    demands = _build_demands(raw_demands, offset, graph, spectrum_slots, request_path)
+    demands = _build_demands(raw_demands, graph, spectrum_slots, request_path)
     logger.debug(
-        "Instance loaded: request=%s demands=%d slots=%d graph=%s offset=%d",
+        "Instance loaded: request=%s demands=%d slots=%d graph=%s",
         request_path,
         len(demands),
         spectrum_slots,
         graph_path,
-        offset,
     )
     return (
         RsaInstance(graph=graph, spectrum_slots=spectrum_slots, demands=tuple(demands)),
@@ -84,15 +74,18 @@ def load_instance_request_txt(
 def infer_graph_path_from_request(request_path: Path) -> Path:
     """Infer graph path using '<name>_<demands>_<slots>.txt' naming convention."""
     name = _infer_graph_name(request_path)
+
     candidates = [
         request_path.parent / f"{name}_graph.txt",
         request_path.parent.parent / f"{name}_graph.txt",
+        request_path.parent.parent / "graphs" / f"{name}_graph.txt",
+        request_path.parent.parent / "data" / f"{name}_graph.txt",
     ]
     for cand in candidates:
         if cand.exists():
             return cand.resolve()
 
-    tried = ", ".join(str(p.resolve()) for p in candidates)
+    tried = ", ".join(str(p) for p in candidates)
     raise FileNotFoundError(
         f"Unable to infer graph file for request {request_path}. Tried: {tried}. "
         "Pass --graph or io.graph_path to specify it explicitly."
@@ -111,28 +104,26 @@ def _infer_graph_name(request_path: Path) -> str:
 
 def _build_demands(
     raw_demands: List[Tuple[int, int, int]],
-    offset: int,
     graph: DirectedGraph,
     spectrum_slots: int,
     path: Path,
 ) -> List[Demand]:
-    """Validate and build Demand objects."""
+    """Validate and build Demand objects (1-based node ids)."""
     demands: List[Demand] = []
-    for i, (s_raw, t_raw, width) in enumerate(raw_demands):
-        source = s_raw - offset
-        target = t_raw - offset
-
-        if not (0 <= source < graph.num_nodes) or not (0 <= target < graph.num_nodes):
+    for i, (source, target, width) in enumerate(raw_demands):
+        if not (1 <= source <= graph.num_nodes) or not (1 <= target <= graph.num_nodes):
             raise ValueError(
-                f"Demand[{i}] has node out of range: {s_raw}->{t_raw} (offset={offset}, num_nodes={graph.num_nodes})"
+                f"Demand[{i}] has node out of range: {source}->{target} (num_nodes={graph.num_nodes}) in {path}"
             )
         if source == target:
-            raise ValueError(f"Demand[{i}] has source==target: {source}")
+            raise ValueError(f"Demand[{i}] has source==target: {source} in {path}")
         if width <= 0:
-            raise ValueError(f"Demand[{i}] width must be positive, got {width}")
+            raise ValueError(
+                f"Demand[{i}] width must be positive, got {width} in {path}"
+            )
         if width > spectrum_slots:
             raise ValueError(
-                f"Demand[{i}] width={width} exceeds spectrum_slots={spectrum_slots}"
+                f"Demand[{i}] width={width} exceeds spectrum_slots={spectrum_slots} in {path}"
             )
 
         demands.append(

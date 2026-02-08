@@ -57,23 +57,26 @@ def solve_node_link(
     )
 
     solver_type = _parse_solver_type(_req_str(cfg, "solver.type"))
-    solver_enable_output = _req_bool(cfg, "solver.enable_output")
-    params = _build_solve_params(cfg, enable_output=solver_enable_output)
+    show_solver_output = _req_bool(cfg, "solver.enable_output")
+
+    params = _build_solve_params(cfg, enable_output=True)
+    capture_level = logging.INFO if show_solver_output else logging.DEBUG
 
     log.debug(
-        "Solving: solver=%s demands=%d nodes=%d arcs=%d slots=%d flags=%s",
+        "Solving: solver=%s demands=%d nodes=%d arcs=%d slots=%d flags=%s show_solver_output=%s",
         solver_type,
         len(instance.demands),
         instance.graph.num_nodes,
         len(instance.graph.arcs),
         instance.spectrum_slots,
         flags,
+        show_solver_output,
     )
 
     with capture_solver_output(
         log,
-        enabled=solver_enable_output,
-        level=logging.INFO,
+        enabled=True,
+        level=capture_level,
         prefix="solver | ",
     ):
         result = mathopt.solve(model, solver_type, params=params)

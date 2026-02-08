@@ -27,8 +27,8 @@ class TestNodeLinkOptimizer(unittest.TestCase):
                 "\n".join(
                     [
                         "3 2",
-                        "0 1",
                         "1 2",
+                        "2 3",
                     ]
                 )
                 + "\n",
@@ -40,8 +40,8 @@ class TestNodeLinkOptimizer(unittest.TestCase):
                 "\n".join(
                     [
                         "2 3",
-                        "0 2 2",
-                        "0 2 1",
+                        "1 3 2",
+                        "1 3 1",
                     ]
                 )
                 + "\n",
@@ -78,8 +78,8 @@ class TestNodeLinkOptimizer(unittest.TestCase):
             d0 = next(d for d in solution["demands"] if d["id"] == "d0")
             d1 = next(d for d in solution["demands"] if d["id"] == "d1")
 
-            self.assertEqual(d0["arcs"], [(0, 1), (1, 2)])
-            self.assertEqual(d1["arcs"], [(0, 1), (1, 2)])
+            self.assertEqual(d0["arcs"], [(1, 2), (2, 3)])
+            self.assertEqual(d1["arcs"], [(1, 2), (2, 3)])
 
             l0 = d0["left_slot"]
             l1 = d1["left_slot"]

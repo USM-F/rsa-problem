@@ -2,18 +2,16 @@ solver:
   type: CP_SAT
   time_limit_sec: 120.0
   threads: 0
-  relative_gap: 0.00
+  relative_gap: 0.01
   random_seed: 42
   enable_output: true
 
 model:
-  # Constraints.
   add_degree_constraints: true
   add_flow_conservation_constraints: true
   add_spectrum_non_overlap_constraints: true
   add_makespan_constraints: true
 
-  # Objective terms.
   add_path_length_of: true
   add_spectrum_size_of: true
 
@@ -30,6 +28,11 @@ logging:
   file_level: DEBUG
 
 io:
-  input_path: ../../../test/data/request_data/UKNet_40_110.txt
-  graph_path: ../../../test/data/UKNet_graph.txt
+  graphs_dir: ../../../experiments/data
+  requests_dir: ../../../test/data/request_data
+  graph_name: UKNet_graph.txt
+  request_name: UKNet_40_110.txt
+
+  input_path: null
+  graph_path: null
   output_path: null
