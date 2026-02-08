@@ -37,9 +37,10 @@ class TestPipelineEndToEndExtra(unittest.TestCase):
             runs_dir = tmp_path / "runs"
 
             overrides = [
-                f"+io.input_path={request_file.resolve()}",
-                f"+io.graph_path={graph_file.resolve()}",
-                "io.output_path=",
+                f"io.requests_dir={tmp_path.resolve()}",
+                f"io.request_name={request_file.name}",
+                f"io.graphs_dir={tmp_path.resolve()}",
+                f"io.graph_name={graph_file.name}",
                 f"run.root_dir={runs_dir.resolve()}",
                 "run.mode=overwrite",
                 "run.enable_visualization=false",

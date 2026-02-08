@@ -11,12 +11,12 @@ This repository contains a **node-link** MILP model implemented with **Google OR
 
 The CLI requires a Hydra config directory and uses **TXT** inputs.
 
-#### Pass explicit files
+#### Pass input as (directory + file name)
 
 ```bash
 python3 rsa.py --config-dir src/config/node_link solve-node-link \
-  --input test/data/request_data/UKNet_40_110.txt \
-  --graph test/data/UKNet_graph.txt
+  --requests-dir test/data/request_data --request-name UKNet_40_110.txt \
+  --graphs-dir test/data --graph-name UKNet_graph.txt
 ```
 
 Artifacts for every run are stored in `runs/`:
@@ -90,10 +90,13 @@ Black is configured in `pyproject.toml`.
 
 ## Run example via config
 ```bash
-python3 rsa.py --config-dir src/config/node_link solve-node-link 
+python3 rsa.py --config-dir src/config/node_link solve-node-link
 ```
 
-# or with additional overrides 
+# or with additional overrides
 ```bash
-python3 rsa.py --config-dir src/config/node_link solve-node-link --requests-dir test/data/request_data --request-name UKNet_40_110.txt --graphs-dir test/data --graph-name UKNet_graph.txt --run-mode overwrite --solver-type CP_SAT
+python3 rsa.py --config-dir src/config/node_link solve-node-link \
+  --requests-dir test/data/request_data --request-name UKNet_40_110.txt \
+  --graphs-dir test/data --graph-name UKNet_graph.txt \
+  --run-mode overwrite --solver-type CP_SAT
 ```

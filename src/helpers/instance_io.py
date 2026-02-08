@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import List, Tuple
 
 from src.helpers.graph import DirectedGraph, read_graph_txt
 from src.helpers.text_parsing import parse_three_ints, parse_two_ints, read_data_lines
@@ -13,20 +13,17 @@ from src.signal_routing.node_link.data.instance import Demand, RsaInstance
 logger = logging.getLogger(__name__)
 
 
-def load_instance(
-    request_path: Path, graph_path: Optional[Path] = None
-) -> Tuple[RsaInstance, Path]:
+def load_instance(request_path: Path, graph_path: Path) -> Tuple[RsaInstance, Path]:
     """Load RSA instance from request TXT + graph TXT and return (instance, resolved_graph_path)."""
     request_path = Path(request_path).expanduser().resolve()
     if not request_path.exists():
         raise FileNotFoundError(f"Request file not found: {request_path}")
 
-    resolved_graph = (
-        Path(graph_path).expanduser().resolve()
-        if graph_path is not None
-        else infer_graph_path_from_request(request_path)
-    )
-    return load_instance_request_txt(request_path, resolved_graph)
+    graph_path = Path(graph_path).expanduser().resolve()
+    if not graph_path.exists():
+        raise FileNotFoundError(f"Graph file not found: {graph_path}")
+
+    return load_instance_request_txt(request_path, graph_path)
 
 
 def load_instance_request_txt(
@@ -69,37 +66,6 @@ def load_instance_request_txt(
         RsaInstance(graph=graph, spectrum_slots=spectrum_slots, demands=tuple(demands)),
         graph_path,
     )
-
-
-def infer_graph_path_from_request(request_path: Path) -> Path:
-    """Infer graph path using '<name>_<demands>_<slots>.txt' naming convention."""
-    name = _infer_graph_name(request_path)
-
-    candidates = [
-        request_path.parent / f"{name}_graph.txt",
-        request_path.parent.parent / f"{name}_graph.txt",
-        request_path.parent.parent / "graphs" / f"{name}_graph.txt",
-        request_path.parent.parent / "data" / f"{name}_graph.txt",
-    ]
-    for cand in candidates:
-        if cand.exists():
-            return cand.resolve()
-
-    tried = ", ".join(str(p) for p in candidates)
-    raise FileNotFoundError(
-        f"Unable to infer graph file for request {request_path}. Tried: {tried}. "
-        "Pass --graph or io.graph_path to specify it explicitly."
-    )
-
-
-def _infer_graph_name(request_path: Path) -> str:
-    """Infer base graph name from request file name."""
-    parts = request_path.stem.rsplit("_", 2)
-    if len(parts) != 3:
-        raise ValueError(
-            f"Request file name must follow '<name>_<demands>_<slots>.txt': {request_path.name}"
-        )
-    return parts[0]
 
 
 def _build_demands(

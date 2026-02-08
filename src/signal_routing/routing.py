@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any, Iterable, Optional, Tuple
+from typing import Any, Iterable, Tuple
 
 from omegaconf import DictConfig, OmegaConf
 
@@ -43,26 +43,16 @@ def run_solve(
 
     try:
         with stage(log, "resolve-io"):
-            request_path, graph_path_override, output_path = _resolve_io_paths(
+            request_path, graph_path = _resolve_io_paths(
                 cfg, config_dir=Path(config_dir)
             )
             log.info("Request file: %s", request_path)
-            if graph_path_override is not None:
-                log.info("Graph file override: %s", graph_path_override)
-            if output_path is not None:
-                log.info("Extra output file: %s", output_path)
+            log.info("Graph file: %s", graph_path)
 
         with stage(log, "data-preparation"):
-            instance, resolved_graph_path = load_instance(
-                request_path, graph_path_override
-            )
+            instance, resolved_graph_path = load_instance(request_path, graph_path)
 
-        _patch_cfg_io_paths(
-            cfg,
-            request_path=request_path,
-            graph_path=resolved_graph_path,
-            output_path=output_path,
-        )
+        _patch_cfg_io(cfg, config_dir=Path(config_dir))
 
         with stage(log, "save-config"):
             save_resolved_config(cfg, run_paths.config_file)
@@ -77,8 +67,6 @@ def run_solve(
 
         with stage(log, "save-solution"):
             write_solution_txt(solution, run_paths.solution_file)
-            if output_path is not None:
-                write_solution_txt(solution, output_path)
 
         if bool(cfg.run.enable_visualization):
             with stage(log, "visualization"):
@@ -106,105 +94,63 @@ def _assert_file_created(path: Path, name: str) -> None:
         raise RuntimeError(f"Visualization enabled but {name} was not created: {path}")
 
 
-def _resolve_io_paths(
-    cfg: DictConfig, *, config_dir: Path
-) -> Tuple[Path, Optional[Path], Optional[Path]]:
-    """Resolve request/graph/output paths (relative paths are resolved from config_dir)."""
-    graphs_dir_raw = _optional_str(cfg, "io.graphs_dir")
-    requests_dir_raw = _optional_str(cfg, "io.requests_dir")
+def _resolve_io_paths(cfg: DictConfig, *, config_dir: Path) -> Tuple[Path, Path]:
+    """Resolve request/graph paths from (dir + file name) only."""
+    graphs_dir_raw = _required_str(cfg, "io.graphs_dir")
+    requests_dir_raw = _required_str(cfg, "io.requests_dir")
+    graph_name = _required_file_name(cfg, "io.graph_name")
+    request_name = _required_file_name(cfg, "io.request_name")
 
-    data_dir_raw = _optional_str(cfg, "io.data_dir")
-    request_name = _optional_str(cfg, "io.request_name")
-    graph_name = _optional_str(cfg, "io.graph_name")
+    graphs_dir = _resolve_from_base(config_dir, graphs_dir_raw)
+    requests_dir = _resolve_from_base(config_dir, requests_dir_raw)
 
-    input_path_raw = _optional_str(cfg, "io.input_path") or _optional_str(
-        cfg, "io.requests_path"
-    )
-    graph_path_raw = _optional_str(cfg, "io.graph_path")
-    output_path_raw = _optional_str(cfg, "io.output_path")
-
-    graphs_dir = (
-        _resolve_from_base(config_dir, graphs_dir_raw) if graphs_dir_raw else None
-    )
-    requests_dir = (
-        _resolve_from_base(config_dir, requests_dir_raw) if requests_dir_raw else None
-    )
-    data_dir = _resolve_from_base(config_dir, data_dir_raw) if data_dir_raw else None
-
-    if input_path_raw is not None:
-        request_path = _resolve_from_base(config_dir, input_path_raw)
-    elif requests_dir is not None and request_name is not None:
-        req = Path(request_name)
-        request_path = (
-            req.resolve() if req.is_absolute() else (requests_dir / req.name).resolve()
-        )
-    elif data_dir is not None and request_name is not None:
-        req = Path(request_name)
-        request_path = (
-            req.resolve()
-            if req.is_absolute()
-            else (data_dir / "request_data" / req.name).resolve()
-        )
-    else:
-        raise ValueError(
-            "Missing request input: set io.input_path or (io.requests_dir and io.request_name), "
-            "or use legacy (io.data_dir and io.request_name)."
-        )
+    request_path = (requests_dir / request_name).resolve()
+    graph_path = (graphs_dir / graph_name).resolve()
 
     if not request_path.exists():
         raise FileNotFoundError(f"Request file not found: {request_path}")
-
-    if graph_path_raw is not None:
-        graph_path = _resolve_from_base(config_dir, graph_path_raw)
-    elif graphs_dir is not None and graph_name is not None:
-        g = Path(graph_name)
-        graph_path = g.resolve() if g.is_absolute() else (graphs_dir / g.name).resolve()
-    elif data_dir is not None and graph_name is not None:
-        g = Path(graph_name)
-        graph_path = g.resolve() if g.is_absolute() else (data_dir / g.name).resolve()
-    else:
-        graph_path = None
-
-    if graph_path is not None and not graph_path.exists():
+    if not graph_path.exists():
         raise FileNotFoundError(f"Graph file not found: {graph_path}")
 
-    output_path = (
-        _resolve_from_base(config_dir, output_path_raw)
-        if output_path_raw is not None
-        else None
+    logger.debug(
+        "Resolved IO: requests_dir=%s request_name=%s graphs_dir=%s graph_name=%s",
+        requests_dir,
+        request_name,
+        graphs_dir,
+        graph_name,
     )
-    if output_path is not None and output_path.exists() and output_path.is_dir():
-        output_path = output_path / "solution.txt"
-
-    return request_path, graph_path, output_path
+    return request_path, graph_path
 
 
-def _patch_cfg_io_paths(
-    cfg: DictConfig,
-    *,
-    request_path: Path,
-    graph_path: Path,
-    output_path: Optional[Path],
-) -> None:
-    """Patch cfg.io paths as absolute strings for reproducible saved config."""
-    OmegaConf.update(cfg, "io.input_path", str(request_path), force_add=True)
-    OmegaConf.update(cfg, "io.graph_path", str(graph_path), force_add=True)
-    OmegaConf.update(
-        cfg,
-        "io.output_path",
-        str(output_path) if output_path is not None else None,
-        force_add=True,
-    )
+def _patch_cfg_io(cfg: DictConfig, *, config_dir: Path) -> None:
+    """Patch cfg.io dirs as absolute strings for reproducible saved config."""
+    graphs_dir_raw = _required_str(cfg, "io.graphs_dir")
+    requests_dir_raw = _required_str(cfg, "io.requests_dir")
+
+    graphs_dir = _resolve_from_base(config_dir, graphs_dir_raw)
+    requests_dir = _resolve_from_base(config_dir, requests_dir_raw)
+
+    OmegaConf.update(cfg, "io.graphs_dir", str(graphs_dir), force_add=True)
+    OmegaConf.update(cfg, "io.requests_dir", str(requests_dir), force_add=True)
 
 
-def _optional_str(cfg: DictConfig, dotted: str) -> Optional[str]:
-    """Read an optional string dotted key from DictConfig."""
+def _required_str(cfg: DictConfig, dotted: str) -> str:
+    """Read a required non-empty string dotted key from DictConfig."""
     val = _get_cfg_value(cfg, dotted)
-    if val is None:
-        return None
     if not isinstance(val, str) or not val.strip():
-        return None
+        raise ValueError(f"Missing required config key: {dotted}")
     return val.strip()
+
+
+def _required_file_name(cfg: DictConfig, dotted: str) -> str:
+    """Read a required file name key and reject paths."""
+    name = _required_str(cfg, dotted)
+    p = Path(name)
+    if p.is_absolute() or str(p) != p.name:
+        raise ValueError(
+            f"Config key must be a file name only (no directories): {dotted}={name!r}"
+        )
+    return p.name
 
 
 def _get_cfg_value(cfg: DictConfig, dotted: str) -> Any:

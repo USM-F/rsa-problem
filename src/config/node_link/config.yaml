@@ -32,7 +32,3 @@ io:
   requests_dir: ../../../test/data/request_data
   graph_name: UKNet_graph.txt
   request_name: UKNet_40_110.txt
-
-  input_path: null
-  graph_path: null
-  output_path: null

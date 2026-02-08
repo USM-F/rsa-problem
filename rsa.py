@@ -50,30 +50,9 @@ def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
     )
 
     solve.add_argument(
-        "--input",
-        default=None,
-        help="Request TXT file path (overrides --requests-dir/--request-name).",
-    )
-    solve.add_argument(
-        "--graph",
-        default=None,
-        help="Graph TXT file path (overrides --graphs-dir/--graph-name).",
-    )
-
-    solve.add_argument(
         "--requests-dir",
         default=None,
-        help="Directory containing request TXT files (separate from graphs).",
-    )
-    solve.add_argument(
-        "--graphs-dir",
-        default=None,
-        help="Directory containing graph TXT files (separate from requests).",
-    )
-    solve.add_argument(
-        "--graph-name",
-        default=None,
-        help="Graph TXT file name inside --graphs-dir (e.g. ARPANET_graph.txt).",
+        help="Directory containing request TXT files.",
     )
     solve.add_argument(
         "--request-name",
@@ -82,9 +61,14 @@ def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
     )
 
     solve.add_argument(
-        "--output",
+        "--graphs-dir",
         default=None,
-        help="Optional path to write solution TXT in addition to run artifacts.",
+        help="Directory containing graph TXT files.",
+    )
+    solve.add_argument(
+        "--graph-name",
+        default=None,
+        help="Graph TXT file name inside --graphs-dir (e.g. ARPANET_graph.txt).",
     )
 
     solve.add_argument(
@@ -146,16 +130,19 @@ def _build_overrides(args: argparse.Namespace) -> List[str]:
     """Build Hydra override list from CLI arguments."""
     overrides: List[str] = []
 
-    req_path = _resolve_request_path(args)
-    if req_path is not None:
-        overrides.append(f"io.input_path={req_path}")
+    if args.requests_dir is not None:
+        overrides.append(
+            f"io.requests_dir={Path(args.requests_dir).expanduser().resolve()}"
+        )
+    if args.request_name is not None:
+        overrides.append(f"io.request_name={args.request_name}")
 
-    graph_path = _resolve_graph_path(args)
-    if graph_path is not None:
-        overrides.append(f"io.graph_path={graph_path}")
-
-    if args.output is not None:
-        overrides.append(f"io.output_path={Path(args.output).expanduser().resolve()}")
+    if args.graphs_dir is not None:
+        overrides.append(
+            f"io.graphs_dir={Path(args.graphs_dir).expanduser().resolve()}"
+        )
+    if args.graph_name is not None:
+        overrides.append(f"io.graph_name={args.graph_name}")
 
     if args.runs_dir is not None:
         overrides.append(f"run.root_dir={args.runs_dir}")
@@ -178,32 +165,6 @@ def _build_overrides(args: argparse.Namespace) -> List[str]:
         overrides.append("run.enable_visualization=true")
 
     return overrides
-
-
-def _resolve_request_path(args: argparse.Namespace) -> Optional[Path]:
-    """Resolve request path from --input or folder+name arguments."""
-    if args.input is not None:
-        return Path(args.input).expanduser().resolve()
-
-    if args.requests_dir is not None and args.request_name is not None:
-        req_dir = Path(args.requests_dir).expanduser().resolve()
-        req = Path(args.request_name)
-        return req.resolve() if req.is_absolute() else (req_dir / req.name).resolve()
-
-    return None
-
-
-def _resolve_graph_path(args: argparse.Namespace) -> Optional[Path]:
-    """Resolve graph path from --graph or folder+name arguments."""
-    if args.graph is not None:
-        return Path(args.graph).expanduser().resolve()
-
-    if args.graphs_dir is not None and args.graph_name is not None:
-        graphs_dir = Path(args.graphs_dir).expanduser().resolve()
-        g = Path(args.graph_name)
-        return g.resolve() if g.is_absolute() else (graphs_dir / g.name).resolve()
-
-    return None
 
 
 if __name__ == "__main__":
