@@ -12,7 +12,7 @@ class TestConfigLoaderExtra(unittest.TestCase):
 
     def test_load_config_from_dir_accepts_yaml_extension(self):
         """Test .yaml suffix normalization; why: user may pass config.yaml; expect: config loads; verify: required keys exist."""
-        cfg_dir = Path(__file__).parent.parent / "src" / "config" / "node_link"
+        cfg_dir = Path(__file__).parent.parent / "config" / "node_link"
         cfg = load_node_link_config(
             overrides=[], config_dir=cfg_dir, config_name="config.yaml"
         )

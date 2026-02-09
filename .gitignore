@@ -1,6 +1,10 @@
 **/__pycache__/
 **/.pytest_cache/
+*.yaml
 
 venv/
-runs/
 
+runs/
+experiments/data/
+test/data/
+config/

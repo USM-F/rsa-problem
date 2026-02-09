@@ -1,5 +1,5 @@
-# Core optimization stack (OR-Tools MathOpt; supports CP-SAT/SCIP/Gurobi backends).
-ortools>=9.10,<10.0
+# Core optimization stack.
+ortools==9.15.6755
 
 # Configuration.
 hydra-core>=1.3,<2.0
@@ -10,5 +10,5 @@ PyYAML>=6.0,<7.0
 matplotlib>=3.8,<4.0
 networkx>=3.2,<4.0
 
-# Optional: install separately if you want GUROBI backend via MathOpt.
-# gurobipy>=11.0
+# Formatting.
+black==26.1.0

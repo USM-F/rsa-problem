@@ -23,7 +23,7 @@ class TestPipelineEndToEndExtra(unittest.TestCase):
 
     def test_run_solve_creates_core_artifacts(self):
         """Test pipeline artifacts; why: reproducible runs need config/log/solution; expect: return 0 and files exist; verify: path checks and solution header."""
-        config_dir = Path(__file__).parent.parent / "src" / "config" / "node_link"
+        config_dir = Path(__file__).parent.parent / "config" / "node_link"
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
