@@ -6,15 +6,16 @@ from pathlib import Path
 
 from src.helpers.config_loader import load_node_link_config
 
+TEST_CONFIG_DIR = Path(__file__).parent / "test_config"
+
 
 class TestConfigLoaderExtra(unittest.TestCase):
     """Config loader tests; why: config resolution is part of the production pipeline and must fail fast with clear errors."""
 
     def test_load_config_from_dir_accepts_yaml_extension(self):
         """Test .yaml suffix normalization; why: user may pass config.yaml; expect: config loads; verify: required keys exist."""
-        cfg_dir = Path(__file__).parent.parent / "config" / "node_link"
         cfg = load_node_link_config(
-            overrides=[], config_dir=cfg_dir, config_name="config.yaml"
+            overrides=[], config_dir=TEST_CONFIG_DIR, config_name="test_config.yaml"
         )
         self.assertTrue(hasattr(cfg, "solver"))
         self.assertTrue(hasattr(cfg, "model"))

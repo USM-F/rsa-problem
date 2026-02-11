@@ -14,6 +14,8 @@ except ModuleNotFoundError as exc:
     else:
         raise
 
+TEST_CONFIG_DIR = Path(__file__).parent / "test_config"
+
 
 @unittest.skipUnless(
     _RUN_SOLVE_AVAILABLE, "networkx is required to import the production pipeline."
@@ -23,8 +25,6 @@ class TestPipelineEndToEndExtra(unittest.TestCase):
 
     def test_run_solve_creates_core_artifacts(self):
         """Test pipeline artifacts; why: reproducible runs need config/log/solution; expect: return 0 and files exist; verify: path checks and solution header."""
-        config_dir = Path(__file__).parent.parent / "config" / "node_link"
-
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
 
@@ -54,7 +54,9 @@ class TestPipelineEndToEndExtra(unittest.TestCase):
             ]
 
             code = run_solve(
-                overrides=overrides, config_dir=config_dir, config_name="config"
+                overrides=overrides,
+                config_dir=TEST_CONFIG_DIR,
+                config_name="tset_config",
             )
             self.assertEqual(code, 0)
 

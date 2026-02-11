@@ -76,6 +76,9 @@ class TestOptimizerFailFastExtra(unittest.TestCase):
 class _NullLogger:
     """Minimal logger stub for deterministic core tests."""
 
+    def log(self, *args, **kwargs):
+        return
+
     def debug(self, *args, **kwargs):
         return
 
