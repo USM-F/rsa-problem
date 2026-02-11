@@ -22,11 +22,9 @@ def add_non_overlap(
     for e in range(num_e):
         for d1 in range(num_d):
             w1 = float(instance.demands[d1].width)
-            ub1 = f - w1
             y1 = var.y[(d1, e)]
             for d2 in range(d1 + 1, num_d):
                 w2 = float(instance.demands[d2].width)
-                ub2 = f - w2
                 y2 = var.y[(d2, e)]
                 o = var.o[(d1, d2, e)]
 

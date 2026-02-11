@@ -56,7 +56,7 @@ class TestPipelineEndToEndExtra(unittest.TestCase):
             code = run_solve(
                 overrides=overrides,
                 config_dir=TEST_CONFIG_DIR,
-                config_name="tset_config",
+                config_name="test_config",
             )
             self.assertEqual(code, 0)
 
