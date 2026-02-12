@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from src.signal_routing.routing import run_solve
 
@@ -12,50 +12,29 @@ from src.signal_routing.routing import run_solve
 def main(argv: Optional[List[str]] = None) -> None:
     """Run the RSA CLI."""
     args = _parse_args(argv)
+    config_dir, config_name = _resolve_config_spec(args)
 
     if args.command == "solve-node-link":
+        _validate_required_io_args(args, has_external_config=config_dir is not None)
         overrides = _build_overrides(args)
         exit_code = run_solve(
             overrides=overrides,
-            config_dir=(
-                Path(args.config_dir).expanduser().resolve()
-                if args.config_dir is not None
-                else None
-            ),
-            config_name=str(args.config_name),
+            config_dir=config_dir,
+            config_name=config_name,
         )
         raise SystemExit(exit_code)
 
     raise SystemExit(2)
 
 
-def _make_config_parent_parser() -> argparse.ArgumentParser:
-    """Create a parent parser with config-related options."""
-    parent = argparse.ArgumentParser(add_help=False)
-    parent.add_argument(
-        "--config-dir",
-        required=False,
-        default=None,
-        help="Optional Hydra config directory path (if omitted, built-in defaults are used).",
-    )
-    parent.add_argument(
-        "--config-name",
-        default="config",
-        help="Hydra config name without extension (only used with --config-dir).",
-    )
-    return parent
-
-
 def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
     """Parse CLI arguments."""
-    cfg_parent = _make_config_parent_parser()
-
     parser = argparse.ArgumentParser(
         prog="RSA problem solver",
         description="Routing and Spectrum Allocation (RSA) solver.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
-        parents=[cfg_parent],
     )
+    _add_config_args(parser, suppress_defaults=False)
 
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -63,29 +42,23 @@ def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
         "solve-node-link",
         help="Solve RSA instance (node-link formulation).",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
-        parents=[cfg_parent],
     )
+    _add_config_args(solve, suppress_defaults=True)
 
     solve.add_argument(
-        "--requests-dir",
-        default=None,
-        help="Directory containing request TXT files.",
+        "--requests-dir", default=None, help="Directory with request TXT."
     )
     solve.add_argument(
         "--request-name",
         default=None,
-        help="Request TXT file name inside --requests-dir (e.g. ARPANET_10_20.txt).",
+        help="Request TXT file name inside --requests-dir (e.g. UKNet_40_110.txt).",
     )
 
-    solve.add_argument(
-        "--graphs-dir",
-        default=None,
-        help="Directory containing graph TXT files.",
-    )
+    solve.add_argument("--graphs-dir", default=None, help="Directory with graph TXT.")
     solve.add_argument(
         "--graph-name",
         default=None,
-        help="Graph TXT file name inside --graphs-dir (e.g. ARPANET_graph.txt).",
+        help="Graph TXT file name inside --graphs-dir (e.g. UKNet_graph.txt).",
     )
 
     solve.add_argument(
@@ -157,6 +130,94 @@ def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def _add_config_args(
+    parser: argparse.ArgumentParser, *, suppress_defaults: bool
+) -> None:
+    """Add config-related options, optionally suppressing defaults for subparsers."""
+    default_dir = argparse.SUPPRESS if suppress_defaults else None
+    default_name = argparse.SUPPRESS if suppress_defaults else "config"
+    default_file = argparse.SUPPRESS if suppress_defaults else None
+
+    parser.add_argument(
+        "--config-dir",
+        required=False,
+        default=default_dir,
+        help="Optional Hydra config directory path (can be passed before or after the subcommand).",
+    )
+    parser.add_argument(
+        "--config-name",
+        required=False,
+        default=default_name,
+        help="Hydra config name without extension (only used with --config-dir).",
+    )
+    parser.add_argument(
+        "--config-file",
+        "--config",
+        required=False,
+        default=default_file,
+        help="Convenience: full path to YAML config file (overrides --config-dir/--config-name).",
+    )
+
+
+def _resolve_config_spec(args: argparse.Namespace) -> Tuple[Optional[Path], str]:
+    """Resolve (config_dir, config_name) from CLI args."""
+    cfg_file = getattr(args, "config_file", None)
+    cfg_dir = getattr(args, "config_dir", None)
+    cfg_name = getattr(args, "config_name", "config")
+
+    if cfg_file is not None and cfg_dir is not None:
+        raise ValueError(
+            "Use either --config-file/--config or --config-dir/--config-name, not both."
+        )
+
+    if (
+        cfg_file is None
+        and isinstance(cfg_dir, str)
+        and cfg_dir.strip().lower().endswith((".yaml", ".yml"))
+    ):
+        cfg_file, cfg_dir = cfg_dir, None
+
+    if cfg_file is not None:
+        p = Path(str(cfg_file)).expanduser().resolve()
+        if p.suffix.lower() not in (".yaml", ".yml"):
+            raise ValueError(f"--config-file must be a YAML file, got: {p}")
+        if getattr(args, "config_name", None) not in (None, "config"):
+            raise ValueError(
+                "--config-name is not allowed together with --config-file."
+            )
+        return p.parent, p.stem
+
+    if cfg_dir is None:
+        return None, str(cfg_name)
+
+    return Path(str(cfg_dir)).expanduser().resolve(), str(cfg_name)
+
+
+def _validate_required_io_args(
+    args: argparse.Namespace, *, has_external_config: bool
+) -> None:
+    """Fail fast on missing IO args when no external config is used."""
+    if has_external_config:
+        return
+
+    missing = []
+    if args.requests_dir is None:
+        missing.append("--requests-dir")
+    if args.request_name is None:
+        missing.append("--request-name")
+    if args.graphs_dir is None:
+        missing.append("--graphs-dir")
+    if args.graph_name is None:
+        missing.append("--graph-name")
+
+    if missing:
+        joined = ", ".join(missing)
+        raise ValueError(
+            f"Missing required IO options without config: {joined}. "
+            f"Either provide these CLI flags or use --config/--config-dir."
+        )
+
+
 def _build_overrides(args: argparse.Namespace) -> List[str]:
     """Build override list from CLI arguments."""
     overrides: List[str] = []
@@ -176,7 +237,7 @@ def _build_overrides(args: argparse.Namespace) -> List[str]:
         overrides.append(f"io.graph_name={args.graph_name}")
 
     if args.runs_dir is not None:
-        overrides.append(f"run.root_dir={args.runs_dir}")
+        overrides.append(f"run.root_dir={Path(args.runs_dir).expanduser().resolve()}")
     if args.run_mode is not None:
         overrides.append(f"run.mode={args.run_mode}")
 

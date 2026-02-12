@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 import shutil
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
 from omegaconf import DictConfig, OmegaConf
+
+logger = logging.getLogger("rsa")
 
 
 @dataclass(frozen=True)
@@ -31,6 +34,7 @@ def create_run_dir(root_dir: Path, mode: str, tag: str) -> Path:
         if run_dir.exists():
             shutil.rmtree(run_dir)
         run_dir.mkdir(parents=True, exist_ok=False)
+        logger.debug("Run dir created (overwrite): %s", run_dir)
         return run_dir
 
     if mode == "new":
@@ -40,6 +44,7 @@ def create_run_dir(root_dir: Path, mode: str, tag: str) -> Path:
             run_dir = candidate if i == 0 else root_dir / f"{stamp}_{tag}_{i:03d}"
             if not run_dir.exists():
                 run_dir.mkdir(parents=True, exist_ok=False)
+                logger.debug("Run dir created (new): %s", run_dir)
                 return run_dir
         raise RuntimeError("Unable to allocate a unique run directory name.")
 

@@ -99,18 +99,19 @@ def run_solve(
 def _build_effective_cfg(
     *, overrides: list[str], config_dir: Optional[Path], config_name: str
 ) -> DictConfig:
-    """Build cfg from defaults + optional Hydra config + optional CLI overrides."""
+    """Build cfg from defaults + optional YAML config + optional CLI overrides."""
     base = default_node_link_config()
 
     if config_dir is None:
         return OmegaConf.merge(base, overrides_to_cfg(overrides))
 
     loaded = load_node_link_config(
-        overrides=overrides,
+        overrides=[],
         config_dir=Path(config_dir).expanduser().resolve(),
         config_name=config_name,
     )
-    return OmegaConf.merge(base, loaded)
+    merged = OmegaConf.merge(base, loaded)
+    return OmegaConf.merge(merged, overrides_to_cfg(overrides))
 
 
 def _assert_file_created(path: Path, name: str) -> None:

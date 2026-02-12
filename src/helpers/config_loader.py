@@ -18,6 +18,8 @@ def load_node_link_config(
     cfg_dir = Path(config_dir).expanduser().resolve()
     if not cfg_dir.exists():
         raise FileNotFoundError(f"Config directory not found: {cfg_dir}")
+    if not cfg_dir.is_dir():
+        raise NotADirectoryError(f"Config directory is not a directory: {cfg_dir}")
 
     normalized = _normalize_config_name(config_name)
     _validate_config_exists(cfg_dir, normalized)

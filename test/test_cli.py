@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import subprocess
+import tempfile
 import unittest
 
 MAIN_PATH = Path(__file__).parent.parent.joinpath("rsa.py").resolve()

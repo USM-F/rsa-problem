@@ -13,6 +13,7 @@ from src.signal_routing.node_link.constraints import (
     add_flow_conservation,
     add_makespan,
     add_non_overlap,
+    add_ordering_activation,
     add_path_degree_constraints,
 )
 from src.signal_routing.node_link.instance import Demand, RsaInstance
@@ -34,6 +35,9 @@ def solve_node_link(
     _validate_instance(instance)
     _validate_cfg(cfg)
 
+    flags = _read_model_flags(cfg)
+    _validate_flag_consistency(flags)
+
     model = mathopt.Model(name="rsa_node_link")
 
     log.info(
@@ -47,12 +51,13 @@ def solve_node_link(
     var = NodeLinkVariables(
         y=add_flow_variables(model, instance),
         l=add_left_slot_variables(model, instance),
-        o=add_ordering_variables(model, instance),
+        o=(
+            add_ordering_variables(model, instance)
+            if flags["add_spectrum_non_overlap_constraints"]
+            else {}
+        ),
         c=add_makespan_variable(model, instance),
     )
-
-    flags = _read_model_flags(cfg)
-    _validate_flag_consistency(flags)
 
     _add_constraints(model, instance, var, flags)
     _set_objective(
@@ -64,10 +69,15 @@ def solve_node_link(
     )
 
     solver_type = _parse_solver_type(_req_str(cfg, "solver.type"))
-    show_solver_output = _req_bool(cfg, "solver.enable_output")
 
-    params = _build_solve_params(cfg, enable_output=True)
+    show_solver_output = _req_bool(cfg, "solver.enable_output")
+    params = _build_solve_params(cfg, emit_solver_output=True)
     capture_level = logging.INFO if show_solver_output else logging.DEBUG
+
+    if not flags["add_path_length_of"] and not flags["add_degree_constraints"]:
+        log.warning(
+            "Config may allow cycles: add_path_length_of=false and add_degree_constraints=false."
+        )
 
     log.info(
         "Solving: solver=%s flags=%s show_output=%s",
@@ -168,6 +178,7 @@ def _add_constraints(
     if flags["add_makespan_constraints"]:
         add_makespan(model, instance, var)
     if flags["add_spectrum_non_overlap_constraints"]:
+        add_ordering_activation(model, instance, var)
         add_non_overlap(model, instance, var)
 
 
@@ -199,14 +210,16 @@ def _parse_solver_type(name: str) -> mathopt.SolverType:
         raise ValueError(f"Unknown solver.type: {name!r}") from exc
 
 
-def _build_solve_params(cfg: Any, *, enable_output: bool) -> mathopt.SolveParameters:
+def _build_solve_params(
+    cfg: Any, *, emit_solver_output: bool
+) -> mathopt.SolveParameters:
     """Build MathOpt SolveParameters from cfg.solver."""
     time_limit_sec = _req_float(cfg, "solver.time_limit_sec")
     threads = _req_int(cfg, "solver.threads")
     rel_gap = _req_float(cfg, "solver.relative_gap")
     random_seed = _req_int(cfg, "solver.random_seed")
 
-    params = mathopt.SolveParameters(enable_output=enable_output)
+    params = mathopt.SolveParameters(enable_output=emit_solver_output)
 
     if time_limit_sec > 0.0:
         params.time_limit = timedelta(seconds=float(time_limit_sec))
@@ -246,20 +259,34 @@ def _build_solution(
     if not values:
         return _empty_solution(reason, obj_raw)
 
-    c_val = int(round(values.get(var.c, 0.0)))
     demands_out = [
         _build_demand_solution(instance, d, var, values, logger)
         for d in range(len(instance.demands))
     ]
+    spectrum_size = _derive_spectrum_size(instance, demands_out)
 
-    primary_obj = float(c_val) if has_primary_c else obj_raw
+    primary_obj = float(spectrum_size) if has_primary_c else obj_raw
     return {
         "termination_reason": reason,
         "objective_value": primary_obj,
         "objective_raw_value": obj_raw,
-        "spectrum_size": c_val,
+        "spectrum_size": spectrum_size,
         "demands": demands_out,
     }
+
+
+def _derive_spectrum_size(
+    instance: RsaInstance, demands_out: List[Dict[str, Any]]
+) -> int:
+    """Compute max(l_d + w_d) from extracted solution values."""
+    if not demands_out:
+        return 0
+    max_end = 0
+    for d in demands_out:
+        l = int(d.get("left_slot", 0))
+        w = int(d.get("width", 0))
+        max_end = max(max_end, l + w)
+    return min(max_end, int(instance.spectrum_slots))
 
 
 def _empty_solution(reason: str, obj_raw: Optional[float]) -> Dict[str, Any]:

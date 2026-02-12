@@ -7,33 +7,19 @@ REQUEST_DATA_PATH = DATA_PATH.joinpath("request_data")
 
 
 def generate_distinct_pairs(d: int, n: int) -> List[Tuple[int, int]]:
-    """
-    Generate d distinct pairs from [1, ..., n] using uniform distribution.
-
-    Args:
-        d: Number of distinct pairs to generate
-        n: Upper bound of the range [1, ..., n]
-
-    Returns:
-        A list of d distinct unordered pairs
-
-    Raises:
-        ValueError: If d > n*(n-1)/2 (maximum number of unordered pairs)
-    """
+    """Generate d distinct unordered node pairs from [1..n]."""
     max_pairs = n * (n - 1) // 2
     if d > max_pairs:
         raise ValueError(
             f"Cannot generate {d} distinct pairs from range [1, {n}]. Maximum is {max_pairs}."
         )
 
-    # Generate all possible pairs
     all_pairs = [(i, j) for i in range(1, n + 1) for j in range(i + 1, n + 1)]
-
-    # Sample d pairs uniformly without replacement
     return random.sample(all_pairs, d)
 
 
 def generate_from_values_list(values_list: List[int]) -> int:
+    """Pick one value from a list uniformly."""
     return random.choice(values_list)
 
 
@@ -44,6 +30,7 @@ def generate_from_demands_and_FS(
     fs_number: int,
     request_data_path: Path,
 ) -> None:
+    """Generate a single request file for (demands, FS) parameters."""
     distinct_pairs = generate_distinct_pairs(demand_number, node_number)
     with open(request_data_path / f"{name}_{demand_number}_{fs_number}.txt", "w") as f:
         f.write(f"{demand_number} {fs_number}\n")
@@ -61,12 +48,12 @@ def generate_for_graph(
     fs: Optional[int] = None,
     params: Optional[dict] = None,
 ) -> None:
+    """Generate request datasets for a given graph file."""
     if not all and (demands is None or fs is None):
         raise ValueError("If 'all' is False, both 'demands' and 'fs' must be provided.")
 
     with open(data_path / graph_file, "r") as f:
-        first_line = f.readline().strip()
-        node_number, _ = map(int, first_line.split())
+        node_number, _ = map(int, f.readline().strip().split())
 
     default_demands_number_list = [10, 20, 40]
     demands_number_list = (

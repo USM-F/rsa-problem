@@ -115,9 +115,7 @@ def _patch_logging_config(
 
 def _read_optional_str(cfg: DictConfig, dotted: str) -> str:
     """Read an optional string dotted key from DictConfig."""
-    cur: Any = cfg
-    for part in dotted.split("."):
-        if not hasattr(cur, part):
-            return ""
-        cur = getattr(cur, part)
-    return str(cur).strip() if cur is not None else ""
+    val = OmegaConf.select(cfg, dotted, default=None)
+    if val is None:
+        return ""
+    return str(val).strip()

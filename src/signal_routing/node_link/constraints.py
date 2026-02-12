@@ -17,12 +17,15 @@ def add_flow_conservation(
 ) -> None:
     """Add flow conservation equalities for each demand and node."""
     g = instance.graph
+    y = var.y
     count = 0
     for d, demand in enumerate(instance.demands):
+        s = demand.source
+        t = demand.target
         for v in range(1, g.num_nodes + 1):
-            inflow = sum(var.y[(d, e)] for e in g.incoming[v])
-            outflow = sum(var.y[(d, e)] for e in g.outgoing[v])
-            rhs = -1.0 if v == demand.source else 1.0 if v == demand.target else 0.0
+            inflow = sum(y[(d, e)] for e in g.incoming[v])
+            outflow = sum(y[(d, e)] for e in g.outgoing[v])
+            rhs = -1.0 if v == s else 1.0 if v == t else 0.0
             model.add_linear_constraint(
                 expr=inflow - outflow,
                 lb=rhs,
@@ -45,6 +48,29 @@ def add_makespan(
     logger.debug("Makespan constraints added: %d", len(instance.demands))
 
 
+def add_ordering_activation(
+    model: mathopt.Model, instance: RsaInstance, var: NodeLinkVariables
+) -> None:
+    """Link ordering binaries to arc usage to reduce free symmetry."""
+    num_d = len(instance.demands)
+    num_e = len(instance.graph.arcs)
+    y = var.y
+    o = var.o
+    count = 0
+
+    for e in range(num_e):
+        for d1 in range(num_d):
+            y1 = y[(d1, e)]
+            for d2 in range(d1 + 1, num_d):
+                y2 = y[(d2, e)]
+                od = o[(d1, d2, e)]
+                model.add_linear_constraint(od <= y1)
+                model.add_linear_constraint(od <= y2)
+                count += 2
+
+    logger.debug("Ordering activation constraints added: %d", count)
+
+
 def add_non_overlap(
     model: mathopt.Model, instance: RsaInstance, var: NodeLinkVariables
 ) -> None:
@@ -52,27 +78,27 @@ def add_non_overlap(
     num_d = len(instance.demands)
     num_e = len(instance.graph.arcs)
     f = float(instance.spectrum_slots)
+    y = var.y
+    l = var.l
+    o = var.o
+    widths = [float(d.width) for d in instance.demands]
     count = 0
 
     for e in range(num_e):
         for d1 in range(num_d):
-            w1 = float(instance.demands[d1].width)
-            y1 = var.y[(d1, e)]
+            w1 = widths[d1]
+            y1 = y[(d1, e)]
             for d2 in range(d1 + 1, num_d):
-                w2 = float(instance.demands[d2].width)
-                y2 = var.y[(d2, e)]
-                o = var.o[(d1, d2, e)]
-
-                m_fwd = f
-                m_bwd = f
+                w2 = widths[d2]
+                y2 = y[(d2, e)]
+                od = o[(d1, d2, e)]
 
                 model.add_linear_constraint(
-                    var.l[d1] + w1
-                    <= var.l[d2] + m_fwd * (1.0 - o) + f * (2.0 - y1 - y2),
+                    l[d1] + w1 <= l[d2] + f * (1.0 - od) + f * (2.0 - y1 - y2),
                     name=f"noov_fwd_d{d1}_d{d2}_e{e}",
                 )
                 model.add_linear_constraint(
-                    var.l[d2] + w2 <= var.l[d1] + m_bwd * o + f * (2.0 - y1 - y2),
+                    l[d2] + w2 <= l[d1] + f * od + f * (2.0 - y1 - y2),
                     name=f"noov_bwd_d{d1}_d{d2}_e{e}",
                 )
                 count += 2
@@ -85,13 +111,14 @@ def add_path_degree_constraints(
 ) -> None:
     """Add degree constraints to enforce simple paths (no branching/cycles)."""
     g = instance.graph
+    y = var.y
     count = 0
     for d, demand in enumerate(instance.demands):
         s = demand.source
         t = demand.target
 
-        in_s = sum(var.y[(d, e)] for e in g.incoming[s])
-        out_s = sum(var.y[(d, e)] for e in g.outgoing[s])
+        in_s = sum(y[(d, e)] for e in g.incoming[s])
+        out_s = sum(y[(d, e)] for e in g.outgoing[s])
         model.add_linear_constraint(
             expr=in_s, lb=0.0, ub=0.0, name=f"deg_in_source_d{d}"
         )
@@ -99,8 +126,8 @@ def add_path_degree_constraints(
             expr=out_s, lb=1.0, ub=1.0, name=f"deg_out_source_d{d}"
         )
 
-        in_t = sum(var.y[(d, e)] for e in g.incoming[t])
-        out_t = sum(var.y[(d, e)] for e in g.outgoing[t])
+        in_t = sum(y[(d, e)] for e in g.incoming[t])
+        out_t = sum(y[(d, e)] for e in g.outgoing[t])
         model.add_linear_constraint(
             expr=out_t, lb=0.0, ub=0.0, name=f"deg_out_target_d{d}"
         )
@@ -112,8 +139,8 @@ def add_path_degree_constraints(
         for v in range(1, g.num_nodes + 1):
             if v in (s, t):
                 continue
-            in_v = sum(var.y[(d, e)] for e in g.incoming[v])
-            out_v = sum(var.y[(d, e)] for e in g.outgoing[v])
+            in_v = sum(y[(d, e)] for e in g.incoming[v])
+            out_v = sum(y[(d, e)] for e in g.outgoing[v])
             model.add_linear_constraint(expr=in_v, ub=1.0, name=f"deg_in_d{d}_v{v}")
             model.add_linear_constraint(expr=out_v, ub=1.0, name=f"deg_out_d{d}_v{v}")
             count += 2
