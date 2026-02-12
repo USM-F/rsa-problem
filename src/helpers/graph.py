@@ -9,7 +9,7 @@ from typing import List, Set, Tuple
 
 from src.helpers.text_parsing import parse_two_ints, read_data_lines
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("rsa")
 
 
 @dataclass(frozen=True)

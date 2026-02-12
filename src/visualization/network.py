@@ -13,9 +13,9 @@ import matplotlib.pyplot as plt
 import networkx as nx
 from matplotlib.patches import Patch
 
-from src.signal_routing.node_link.data.instance import RsaInstance
+from src.signal_routing.node_link.instance import RsaInstance
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("rsa")
 
 
 def plot_solution_graph_png(

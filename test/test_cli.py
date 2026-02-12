@@ -5,9 +5,7 @@ import subprocess
 import unittest
 
 MAIN_PATH = Path(__file__).parent.parent.joinpath("rsa.py").resolve()
-CONFIG_DIR = (
-    Path(__file__).parent.parent.joinpath("src", "config", "node_link").resolve()
-)
+CONFIG_DIR = Path(__file__).parent.parent.joinpath("test", "test_config").resolve()
 
 
 class TestCLI(unittest.TestCase):
@@ -22,13 +20,11 @@ class TestCLI(unittest.TestCase):
         self.assertEqual(result.returncode, 0, msg=result.stderr)
         self.assertIn("RSA problem solver", result.stdout)
 
-    def test_solve_node_link_help(self):
-        """Test solve-node-link --help; why: ensures public flags exist; expect: exit=0 and option names; verify: stdout includes flags."""
+    def test_solve_node_link_help_without_config(self):
+        """Test solve-node-link --help without config; why: config is optional; expect: exit=0 and option names; verify: stdout includes flags."""
         cmd = [
             "python3",
             str(MAIN_PATH),
-            "--config-dir",
-            str(CONFIG_DIR),
             "solve-node-link",
             "--help",
         ]
@@ -44,3 +40,19 @@ class TestCLI(unittest.TestCase):
         self.assertIn("--solver-type", result.stdout)
         self.assertIn("--time-limit-sec", result.stdout)
         self.assertIn("--threads", result.stdout)
+
+    def test_solve_node_link_help_with_config(self):
+        """Test solve-node-link --help with config flags present; why: backward compatibility; expect: exit=0; verify: stdout contains --config-dir."""
+        cmd = [
+            "python3",
+            str(MAIN_PATH),
+            "--config-dir",
+            str(CONFIG_DIR),
+            "solve-node-link",
+            "--help",
+        ]
+        result = subprocess.run(
+            cmd, capture_output=True, text=True, cwd=Path(__file__).parent
+        )
+        self.assertEqual(result.returncode, 0, msg=result.stderr)
+        self.assertIn("--config-dir", result.stdout)

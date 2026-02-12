@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Iterable, Optional
 
-from hydra import compose, initialize_config_dir
 from omegaconf import DictConfig
 
 
@@ -22,6 +21,13 @@ def load_node_link_config(
 
     normalized = _normalize_config_name(config_name)
     _validate_config_exists(cfg_dir, normalized)
+
+    try:
+        from hydra import compose, initialize_config_dir
+    except ModuleNotFoundError as exc:
+        raise RuntimeError(
+            "hydra-core is required to load config files; install it or run without --config-dir."
+        ) from exc
 
     with initialize_config_dir(config_dir=str(cfg_dir), version_base=None):
         return compose(config_name=normalized, overrides=list(overrides or []))

@@ -17,7 +17,11 @@ def main(argv: Optional[List[str]] = None) -> None:
         overrides = _build_overrides(args)
         exit_code = run_solve(
             overrides=overrides,
-            config_dir=Path(args.config_dir).expanduser().resolve(),
+            config_dir=(
+                Path(args.config_dir).expanduser().resolve()
+                if args.config_dir is not None
+                else None
+            ),
             config_name=str(args.config_name),
         )
         raise SystemExit(exit_code)
@@ -25,28 +29,41 @@ def main(argv: Optional[List[str]] = None) -> None:
     raise SystemExit(2)
 
 
+def _make_config_parent_parser() -> argparse.ArgumentParser:
+    """Create a parent parser with config-related options."""
+    parent = argparse.ArgumentParser(add_help=False)
+    parent.add_argument(
+        "--config-dir",
+        required=False,
+        default=None,
+        help="Optional Hydra config directory path (if omitted, built-in defaults are used).",
+    )
+    parent.add_argument(
+        "--config-name",
+        default="config",
+        help="Hydra config name without extension (only used with --config-dir).",
+    )
+    return parent
+
+
 def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
     """Parse CLI arguments."""
+    cfg_parent = _make_config_parent_parser()
+
     parser = argparse.ArgumentParser(
         prog="RSA problem solver",
         description="Routing and Spectrum Allocation (RSA) solver.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
-    )
-    parser.add_argument(
-        "--config-dir",
-        required=True,
-        help="Hydra config directory path (required).",
-    )
-    parser.add_argument(
-        "--config-name",
-        default="config",
-        help="Hydra config name without extension.",
+        parents=[cfg_parent],
     )
 
     sub = parser.add_subparsers(dest="command", required=True)
 
     solve = sub.add_parser(
-        "solve-node-link", help="Solve RSA instance (node-link formulation)."
+        "solve-node-link",
+        help="Solve RSA instance (node-link formulation).",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+        parents=[cfg_parent],
     )
 
     solve.add_argument(
@@ -74,13 +91,13 @@ def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
     solve.add_argument(
         "--runs-dir",
         default=None,
-        help="Override run.root_dir from config.",
+        help="Override run.root_dir from config/defaults.",
     )
     solve.add_argument(
         "--run-mode",
         choices=["new", "overwrite"],
         default=None,
-        help="Override run.mode from config.",
+        help="Override run.mode from config/defaults.",
     )
 
     solve.add_argument(
@@ -112,22 +129,36 @@ def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
         default=None,
         help="Override solver.random_seed.",
     )
-    solve.add_argument(
+
+    out_group = solve.add_mutually_exclusive_group()
+    out_group.add_argument(
         "--enable-output",
         action="store_true",
-        help="Show solver output on console (overrides solver.enable_output=true).",
+        help="Show solver output on console (forces solver.enable_output=true).",
     )
-    solve.add_argument(
+    out_group.add_argument(
+        "--disable-output",
+        action="store_true",
+        help="Hide solver output on console (forces solver.enable_output=false).",
+    )
+
+    viz_group = solve.add_mutually_exclusive_group()
+    viz_group.add_argument(
         "--visualize",
         action="store_true",
-        help="Enable visualization artifacts (overrides run.enable_visualization=true).",
+        help="Enable visualization artifacts (forces run.enable_visualization=true).",
+    )
+    viz_group.add_argument(
+        "--no-visualize",
+        action="store_true",
+        help="Disable visualization artifacts (forces run.enable_visualization=false).",
     )
 
     return parser.parse_args(argv)
 
 
 def _build_overrides(args: argparse.Namespace) -> List[str]:
-    """Build Hydra override list from CLI arguments."""
+    """Build override list from CLI arguments."""
     overrides: List[str] = []
 
     if args.requests_dir is not None:
@@ -159,10 +190,16 @@ def _build_overrides(args: argparse.Namespace) -> List[str]:
         overrides.append(f"solver.relative_gap={args.relative_gap}")
     if args.random_seed is not None:
         overrides.append(f"solver.random_seed={args.random_seed}")
+
     if bool(args.enable_output):
         overrides.append("solver.enable_output=true")
+    if bool(args.disable_output):
+        overrides.append("solver.enable_output=false")
+
     if bool(args.visualize):
         overrides.append("run.enable_visualization=true")
+    if bool(args.no_visualize):
+        overrides.append("run.enable_visualization=false")
 
     return overrides
 

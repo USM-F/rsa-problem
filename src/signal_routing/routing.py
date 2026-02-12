@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any, Iterable, Tuple
+from typing import Any, Iterable, Optional, Tuple
 
 from omegaconf import DictConfig, OmegaConf
 
 from src.helpers.config_loader import load_node_link_config
+from src.helpers.default_config import default_node_link_config, overrides_to_cfg
 from src.helpers.instance_io import load_instance
 from src.helpers.logging_setup import setup_logging
 from src.helpers.run_manager import (
@@ -22,37 +23,44 @@ from src.signal_routing.node_link.optimizer import solve_node_link
 from src.visualization.network import plot_solution_graph_png
 from src.visualization.spectrum import plot_spectrum_usage_png
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("rsa")
 
 
 def run_solve(
     *,
     overrides: Iterable[str],
-    config_dir: Path,
+    config_dir: Optional[Path] = None,
     config_name: str = "config",
 ) -> int:
     """Run the full solve pipeline and persist artifacts."""
-    cfg = load_node_link_config(
-        overrides=overrides, config_dir=Path(config_dir), config_name=config_name
+    ov_list = list(overrides)
+    base_dir = (
+        Path(config_dir).expanduser().resolve()
+        if config_dir is not None
+        else Path.cwd()
+    )
+
+    cfg = _build_effective_cfg(
+        overrides=ov_list,
+        config_dir=(Path(config_dir) if config_dir is not None else None),
+        config_name=config_name,
     )
 
     run_paths = build_run_paths(cfg)
-    log = setup_logging(run_paths.run_dir, cfg, config_dir=Path(config_dir))
+    log = setup_logging(run_paths.run_dir, cfg, base_dir=base_dir)
     log.info("Run directory: %s", run_paths.run_dir)
     log.info("Visualization enabled: %s", bool(cfg.run.enable_visualization))
 
     try:
         with stage(log, "resolve-io"):
-            request_path, graph_path = _resolve_io_paths(
-                cfg, config_dir=Path(config_dir)
-            )
+            request_path, graph_path = _resolve_io_paths(cfg, base_dir=base_dir)
             log.info("Request file: %s", request_path)
             log.info("Graph file: %s", graph_path)
 
         with stage(log, "data-preparation"):
             instance, resolved_graph_path = load_instance(request_path, graph_path)
 
-        _patch_cfg_io(cfg, config_dir=Path(config_dir))
+        _patch_cfg_io(cfg, base_dir=base_dir)
 
         with stage(log, "save-config"):
             save_resolved_config(cfg, run_paths.config_file)
@@ -88,21 +96,38 @@ def run_solve(
         return 1
 
 
+def _build_effective_cfg(
+    *, overrides: list[str], config_dir: Optional[Path], config_name: str
+) -> DictConfig:
+    """Build cfg from defaults + optional Hydra config + optional CLI overrides."""
+    base = default_node_link_config()
+
+    if config_dir is None:
+        return OmegaConf.merge(base, overrides_to_cfg(overrides))
+
+    loaded = load_node_link_config(
+        overrides=overrides,
+        config_dir=Path(config_dir).expanduser().resolve(),
+        config_name=config_name,
+    )
+    return OmegaConf.merge(base, loaded)
+
+
 def _assert_file_created(path: Path, name: str) -> None:
     """Fail fast when visualization is enabled but file is missing."""
     if not path.exists():
         raise RuntimeError(f"Visualization enabled but {name} was not created: {path}")
 
 
-def _resolve_io_paths(cfg: DictConfig, *, config_dir: Path) -> Tuple[Path, Path]:
+def _resolve_io_paths(cfg: DictConfig, *, base_dir: Path) -> Tuple[Path, Path]:
     """Resolve request/graph paths from (dir + file name) only."""
     graphs_dir_raw = _required_str(cfg, "io.graphs_dir")
     requests_dir_raw = _required_str(cfg, "io.requests_dir")
     graph_name = _required_file_name(cfg, "io.graph_name")
     request_name = _required_file_name(cfg, "io.request_name")
 
-    graphs_dir = _resolve_from_base(config_dir, graphs_dir_raw)
-    requests_dir = _resolve_from_base(config_dir, requests_dir_raw)
+    graphs_dir = _resolve_from_base(base_dir, graphs_dir_raw)
+    requests_dir = _resolve_from_base(base_dir, requests_dir_raw)
 
     request_path = (requests_dir / request_name).resolve()
     graph_path = (graphs_dir / graph_name).resolve()
@@ -122,13 +147,13 @@ def _resolve_io_paths(cfg: DictConfig, *, config_dir: Path) -> Tuple[Path, Path]
     return request_path, graph_path
 
 
-def _patch_cfg_io(cfg: DictConfig, *, config_dir: Path) -> None:
+def _patch_cfg_io(cfg: DictConfig, *, base_dir: Path) -> None:
     """Patch cfg.io dirs as absolute strings for reproducible saved config."""
     graphs_dir_raw = _required_str(cfg, "io.graphs_dir")
     requests_dir_raw = _required_str(cfg, "io.requests_dir")
 
-    graphs_dir = _resolve_from_base(config_dir, graphs_dir_raw)
-    requests_dir = _resolve_from_base(config_dir, requests_dir_raw)
+    graphs_dir = _resolve_from_base(base_dir, graphs_dir_raw)
+    requests_dir = _resolve_from_base(base_dir, requests_dir_raw)
 
     OmegaConf.update(cfg, "io.graphs_dir", str(graphs_dir), force_add=True)
     OmegaConf.update(cfg, "io.requests_dir", str(requests_dir), force_add=True)
@@ -138,7 +163,9 @@ def _required_str(cfg: DictConfig, dotted: str) -> str:
     """Read a required non-empty string dotted key from DictConfig."""
     val = _get_cfg_value(cfg, dotted)
     if not isinstance(val, str) or not val.strip():
-        raise ValueError(f"Missing required config key: {dotted}")
+        raise ValueError(
+            f"Missing required IO config key: {dotted} (provide CLI options or a config file)."
+        )
     return val.strip()
 
 

@@ -29,3 +29,7 @@ loggers:
     level: WARNING
   hydra:
     level: WARNING
+  rsa:
+    level: DEBUG
+  rsa-test:
+    level: DEBUG

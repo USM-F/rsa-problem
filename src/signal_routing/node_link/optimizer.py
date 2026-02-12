@@ -9,29 +9,28 @@ from typing import Any, Dict, List, Optional, Tuple
 from ortools.math_opt.python import mathopt
 
 from src.helpers.solver_output_capture import capture_solver_output
-from src.signal_routing.node_link.constraints.flow_conservation import (
+from src.signal_routing.node_link.constraints import (
     add_flow_conservation,
-)
-from src.signal_routing.node_link.constraints.makespan import add_makespan
-from src.signal_routing.node_link.constraints.non_overlap import add_non_overlap
-from src.signal_routing.node_link.constraints.path_degree import (
+    add_makespan,
+    add_non_overlap,
     add_path_degree_constraints,
 )
-from src.signal_routing.node_link.data.instance import Demand, RsaInstance
-from src.signal_routing.node_link.objectives.path_length import path_length_term
-from src.signal_routing.node_link.objectives.spectrum_size import spectrum_size_term
-from src.signal_routing.node_link.variables import NodeLinkVariables
-from src.signal_routing.node_link.variables.flow import add_flow_variables
-from src.signal_routing.node_link.variables.makespan import add_makespan_variable
-from src.signal_routing.node_link.variables.ordering import add_ordering_variables
-from src.signal_routing.node_link.variables.spectrum import add_left_slot_variables
+from src.signal_routing.node_link.instance import Demand, RsaInstance
+from src.signal_routing.node_link.objectives import path_length_term, spectrum_size_term
+from src.signal_routing.node_link.variables import (
+    NodeLinkVariables,
+    add_flow_variables,
+    add_left_slot_variables,
+    add_makespan_variable,
+    add_ordering_variables,
+)
 
 
 def solve_node_link(
     instance: RsaInstance, cfg: Any, logger: Optional[logging.Logger] = None
 ) -> Dict[str, Any]:
     """Build and solve the node-link RSA MILP and return a JSON-serializable solution."""
-    log = logger or logging.getLogger(__name__)
+    log = logger or logging.getLogger("rsa")
     _validate_instance(instance)
     _validate_cfg(cfg)
 

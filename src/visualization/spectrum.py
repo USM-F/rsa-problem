@@ -11,9 +11,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from src.signal_routing.node_link.data.instance import RsaInstance
+from src.signal_routing.node_link.instance import RsaInstance
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("rsa")
 
 
 def plot_spectrum_usage_png(
