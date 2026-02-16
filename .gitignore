@@ -5,6 +5,6 @@
 venv/
 
 runs/
-experiments/data/
-test/data/
+experiments/data/request_data
 config/
+.vscode
