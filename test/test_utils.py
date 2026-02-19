@@ -4,6 +4,7 @@ from pathlib import Path
 import random
 
 import experiments.request_data_generator as rdg
+import experiments.solution_check as sc
 
 DATA_PATH = Path(__file__).parent.joinpath("data")
 
@@ -185,3 +186,140 @@ class TestGenerator(TestCase):
                     )
 
             self.assertEqual(content["first"], content["second"])
+
+
+class TestCheckSolution(TestCase):
+    def test_graph_from_file(self):
+        n, edge_list = sc.graph_from_file(DATA_PATH / "test_graph_small.txt")
+        edge_set_control = {
+            (1, 2),
+            (1, 4),
+            (2, 3),
+            (2, 5),
+            (3, 4),
+            (4, 5),
+            (2, 1),
+            (4, 1),
+            (3, 2),
+            (5, 2),
+            (4, 3),
+            (5, 4),
+        }
+        self.assertEqual(n, 5)
+        self.assertEqual(set(edge_list), edge_set_control)
+
+    def test_info_from_file(self):
+        fs_num, requests = sc.info_from_file(DATA_PATH / "test_requests_data_small.txt")
+        requests_control = [(1, 3, 1), (1, 5, 2), (3, 2, 1), (4, 2, 4), (2, 3, 2)]
+
+        self.assertEqual(fs_num, 4)
+        self.assertEqual(len(requests), 5)
+        self.assertEqual(requests, requests_control)
+
+    def test_solution_from_file(self):
+        solution, spectrum_size = sc.solution_from_file(
+            DATA_PATH / "test_solution_small_correct.txt"
+        )
+
+        solution_control = {
+            0: {
+                "width": 1,
+                "slots": [0],
+                "nodes": [1, 4, 3],
+                "arcs": [(1, 4), (4, 3)],
+            },
+            1: {
+                "width": 2,
+                "slots": [1, 2],
+                "nodes": [1, 4, 5],
+                "arcs": [(1, 4), (4, 5)],
+            },
+            2: {
+                "width": 1,
+                "slots": [0],
+                "nodes": [3, 2],
+                "arcs": [(3, 2)],
+            },
+            3: {
+                "width": 4,
+                "slots": [0, 1, 2, 3],
+                "nodes": [4, 1, 2],
+                "arcs": [(4, 1), (1, 2)],
+            },
+            4: {
+                "width": 2,
+                "slots": [0, 1],
+                "nodes": [2, 3],
+                "arcs": [(2, 3)],
+            },
+        }
+
+        self.assertEqual(spectrum_size, 4)
+        self.assertEqual(solution.keys(), solution_control.keys())
+        for d_id in solution:
+            self.assertEqual(solution[d_id], solution_control[d_id])
+
+    def test_check_solution_correct(self):
+        edge_list_file = DATA_PATH / "test_graph_small.txt"
+        info_file = DATA_PATH / "test_requests_data_small.txt"
+        solution_file = DATA_PATH / "test_solution_small_correct.txt"
+
+        errors, used_spectrum_size = sc.check_solution(
+            edge_list_file, info_file, solution_file
+        )
+
+        self.assertEqual(errors, [])
+        self.assertEqual(used_spectrum_size, 4)
+
+    def test_check_solution_unserved_demands(self):
+        edge_list_file = DATA_PATH / "test_graph_small.txt"
+        info_file = DATA_PATH / "test_requests_data_small.txt"
+        solution_file = DATA_PATH / "test_solution_small_unserved_demands.txt"
+
+        errors, used_spectrum_size = sc.check_solution(
+            edge_list_file, info_file, solution_file
+        )
+
+        errors_control = [
+            "Number of requests in solution (3) != number of requests (5)",
+            "Request d3 is not served",
+            "Request d4 is not served",
+        ]
+
+        self.assertEqual(errors, errors_control)
+        self.assertEqual(used_spectrum_size, 3)
+
+    def test_check_solution_incorrect_used_spectrum_size(self):
+        edge_list_file = DATA_PATH / "test_graph_small.txt"
+        info_file = DATA_PATH / "test_requests_data_small.txt"
+        solution_file = (
+            DATA_PATH / "test_solution_small_incorrect_used_spectrum_size.txt"
+        )
+
+        errors, _ = sc.check_solution(edge_list_file, info_file, solution_file)
+
+        self.assertEqual(
+            errors, ["Spectrum size mismatch (expected 6, but max used slot is 3)"]
+        )
+
+    def test_check_solution_incorrect(self):
+        edge_list_file = DATA_PATH / "test_graph_small.txt"
+        info_file = DATA_PATH / "test_requests_data_small.txt"
+        solution_file = DATA_PATH / "test_solution_small_incorrect.txt"
+
+        errors, _ = sc.check_solution(edge_list_file, info_file, solution_file)
+
+        errors_control = [
+            "d0: width mismatch (expected 1, got 2)",
+            "d0: path endpoints incorrect (expected 1->3, got 1->5)",
+            "d1: incorrect number of slots",
+            "d1: arcs/nodes length mismatch",
+            "Spectrum conflict on edge (1->4), slot 0 between d1 and d0",
+            "d2: nodes/arcs inconsistency",
+            "d3: slots exceed spectrum size",
+            "d3: edge (4->2) not in graph",
+            "d4: slots are not contiguous",
+            "Spectrum size mismatch (expected 4, but max used slot is 4)",
+        ]
+
+        self.assertEqual(errors, errors_control)
