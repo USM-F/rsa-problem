@@ -1,6 +1,5 @@
-from collections import defaultdict, deque
+from collections import defaultdict
 from typing import List, Tuple, Dict, Optional, Set
-import heapq
 
 
 def build_adj(edges: List[Tuple[int, int]]) -> Dict[int, List[int]]:
@@ -27,11 +26,11 @@ def bfs_shortest_path(
     banned_out = banned_out or {}
     banned_nodes = banned_nodes or set()
     if not source in banned_nodes and target not in banned_nodes:
-        q = deque([source])
+        q = [source]
         parent = {source: -1}
 
         while q:
-            u = q.popleft()
+            u = q.pop(0)
             ban_u = banned_out.get(u)
             for v in adj.get(u, []):
                 if ban_u is not None and v in ban_u:
@@ -97,12 +96,13 @@ def k_shortest_paths(
                 if cand_t in candidates_seen:
                     continue
                 candidates_seen.add(cand_t)
-                heapq.heappush(candidates, (len(cand) - 1, cand_t))
+                candidates.append((len(cand) - 1, cand_t))
 
             if not candidates:
                 break
 
-            _, best_t = heapq.heappop(candidates)
+            candidates.sort(key=lambda x: x[0])
+            _, best_t = candidates.pop(0)
             paths.append(list(best_t))
 
     return paths

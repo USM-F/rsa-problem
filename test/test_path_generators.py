@@ -1,6 +1,5 @@
 import unittest
 from typing import List, Tuple, Set
-import numpy as np
 
 import src.path_generators.shortest_paths as sp
 
