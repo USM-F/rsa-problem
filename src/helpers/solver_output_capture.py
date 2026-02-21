@@ -7,18 +7,43 @@ import os
 import sys
 import threading
 from contextlib import contextmanager
-from typing import Dict, Iterator, List
+from typing import Dict, Iterator, List, Tuple
 
 
-def _iter_std_stream_handlers() -> List[logging.StreamHandler]:
-    """Return StreamHandlers that write to sys.stdout/sys.stderr."""
-    root = logging.getLogger()
+def _collect_stream_handlers(logger: logging.Logger) -> List[logging.StreamHandler]:
+    """Collect StreamHandlers on logger propagation chain that write to sys.stdout/sys.stderr."""
+    if not isinstance(logger, logging.Logger):
+        return []
+
     out: List[logging.StreamHandler] = []
-    for h in root.handlers:
-        if not isinstance(h, logging.StreamHandler):
-            continue
-        if getattr(h, "stream", None) in (sys.stdout, sys.stderr):
-            out.append(h)
+    seen: set[int] = set()
+
+    cur: logging.Logger | None = logger
+    while cur is not None:
+        for h in cur.handlers:
+            if id(h) in seen:
+                continue
+            seen.add(id(h))
+            if not isinstance(h, logging.StreamHandler):
+                continue
+            if getattr(h, "stream", None) in (sys.stdout, sys.stderr):
+                out.append(h)
+
+        if cur is logging.getLogger() or not bool(getattr(cur, "propagate", True)):
+            break
+        cur = getattr(cur, "parent", None)
+
+    root = logging.getLogger()
+    if root is not logger:
+        for h in root.handlers:
+            if id(h) in seen:
+                continue
+            seen.add(id(h))
+            if not isinstance(h, logging.StreamHandler):
+                continue
+            if getattr(h, "stream", None) in (sys.stdout, sys.stderr):
+                out.append(h)
+
     return out
 
 
@@ -50,6 +75,22 @@ def _pump_fd_lines(
         logger.log(level, "%s%s", prefix, tail)
 
 
+def _redirect_python_std_streams() -> Tuple[object, object]:
+    """Redirect sys.stdout/sys.stderr to current fds (1/2) to also capture Python prints."""
+    old_stdout = sys.stdout
+    old_stderr = sys.stderr
+
+    sys.stdout = os.fdopen(1, "w", buffering=1, encoding="utf-8", closefd=False)
+    sys.stderr = os.fdopen(2, "w", buffering=1, encoding="utf-8", closefd=False)
+    return old_stdout, old_stderr
+
+
+def _restore_python_std_streams(old_stdout: object, old_stderr: object) -> None:
+    """Restore sys.stdout/sys.stderr."""
+    sys.stdout = old_stdout
+    sys.stderr = old_stderr
+
+
 @contextmanager
 def capture_solver_output(
     logger: logging.Logger,
@@ -63,7 +104,7 @@ def capture_solver_output(
         yield
         return
 
-    handlers = _iter_std_stream_handlers()
+    handlers = _collect_stream_handlers(logger)
     saved_streams: Dict[logging.StreamHandler, object] = {h: h.stream for h in handlers}
 
     stdout_dup = os.dup(1)
@@ -71,7 +112,11 @@ def capture_solver_output(
     safe_stdout = os.fdopen(os.dup(stdout_dup), "w", buffering=1, encoding="utf-8")
     safe_stderr = os.fdopen(os.dup(stderr_dup), "w", buffering=1, encoding="utf-8")
 
+    read_fd = -1
+    old_stdout: object | None = None
+    old_stderr: object | None = None
     t: threading.Thread | None = None
+
     try:
         for h in handlers:
             h.setStream(safe_stderr if h.stream is sys.stderr else safe_stdout)
@@ -80,6 +125,8 @@ def capture_solver_output(
         os.dup2(write_fd, 1)
         os.dup2(write_fd, 2)
         os.close(write_fd)
+
+        old_stdout, old_stderr = _redirect_python_std_streams()
 
         t = threading.Thread(
             target=_pump_fd_lines,
@@ -92,11 +139,26 @@ def capture_solver_output(
 
     finally:
         try:
+            try:
+                sys.stdout.flush()
+            except Exception:
+                pass
+            try:
+                sys.stderr.flush()
+            except Exception:
+                pass
+
             os.dup2(stdout_dup, 1)
             os.dup2(stderr_dup, 2)
         finally:
             os.close(stdout_dup)
             os.close(stderr_dup)
+
+        if old_stdout is not None and old_stderr is not None:
+            try:
+                _restore_python_std_streams(old_stdout, old_stderr)
+            except Exception:
+                logger.debug("Failed to restore sys.stdout/sys.stderr.", exc_info=True)
 
         for h, s in saved_streams.items():
             try:
