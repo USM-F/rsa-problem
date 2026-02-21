@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ortools.math_opt.python import mathopt
 
+from src.helpers.resource_usage import ResourceMonitor
 from src.helpers.solver_output_capture import capture_solver_output
 from src.signal_routing.node_link.constraints import (
     add_flow_conservation,
@@ -68,7 +69,8 @@ def solve_node_link(
         add_len=flags["add_path_length_of"],
     )
 
-    solver_type = _parse_solver_type(_req_str(cfg, "solver.type"))
+    solver_type_str = _req_str(cfg, "solver.type")
+    solver_type = _parse_solver_type(solver_type_str)
 
     show_solver_output = _req_bool(cfg, "solver.enable_output")
     params = _build_solve_params(cfg, emit_solver_output=True)
@@ -86,13 +88,14 @@ def solve_node_link(
         show_solver_output,
     )
 
-    with capture_solver_output(
-        log,
-        enabled=True,
-        level=capture_level,
-        prefix="solver | ",
-    ):
-        result = mathopt.solve(model, solver_type, params=params)
+    with ResourceMonitor() as mon:
+        with capture_solver_output(
+            log,
+            enabled=True,
+            level=capture_level,
+            prefix="solver | ",
+        ):
+            result = mathopt.solve(model, solver_type, params=params)
 
     solution = _build_solution(
         instance,
@@ -101,14 +104,40 @@ def solve_node_link(
         has_primary_c=flags["add_spectrum_size_of"],
         logger=log,
     )
+    solution.update(
+        {
+            "formulation": "node_link",
+            "solver_type": solver_type_str.strip(),
+            "solver_time_sec": _extract_solver_time_sec(result),
+            **(mon.usage.as_dict() if mon.usage is not None else {}),
+        }
+    )
+
     log.info(
-        "Solve done: reason=%s primary_obj=%s raw_obj=%s spectrum_size=%s",
+        "Solve done: reason=%s primary_obj=%s raw_obj=%s spectrum_size=%s wall_time=%.3fs",
         solution.get("termination_reason"),
         solution.get("objective_value"),
         solution.get("objective_raw_value"),
         solution.get("spectrum_size"),
+        float(solution.get("solve_wall_time_sec") or 0.0),
     )
     return solution
+
+
+def _extract_solver_time_sec(result: mathopt.SolveResult) -> Optional[float]:
+    """Extract backend-reported solve time when available."""
+    stats = getattr(result, "solve_stats", None)
+    if stats is None:
+        return None
+    t = getattr(stats, "solve_time", None)
+    if t is None:
+        return None
+    try:
+        if hasattr(t, "total_seconds"):
+            return float(t.total_seconds())
+        return float(t)
+    except Exception:
+        return None
 
 
 def _validate_instance(instance: RsaInstance) -> None:

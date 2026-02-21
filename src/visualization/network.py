@@ -13,6 +13,7 @@ import matplotlib.pyplot as plt
 import networkx as nx
 from matplotlib.patches import Patch
 
+from src.helpers.demand_sorting import sort_demands
 from src.signal_routing.node_link.instance import RsaInstance
 
 logger = logging.getLogger("rsa")
@@ -27,7 +28,7 @@ def plot_solution_graph_png(
     for arc in instance.graph.arcs:
         g.add_edge(arc.tail, arc.head)
 
-    demands = solution.get("demands", [])
+    demands = sort_demands(solution.get("demands", []))
     demand_edges: List[List[Tuple[int, int]]] = [
         [tuple(a) for a in d.get("arcs", [])] for d in demands
     ]

@@ -5,18 +5,27 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict, Iterable, List
 
+from src.helpers.demand_sorting import sort_demands
+
 
 def write_solution_txt(solution: Dict[str, Any], path: Path) -> None:
     """Write a deterministic TXT solution with arcs and spectrum slots."""
     lines: List[str] = [
+        f"formulation: {solution.get('formulation')}",
+        f"solver_type: {solution.get('solver_type')}",
         f"termination_reason: {solution.get('termination_reason')}",
         f"objective_value: {solution.get('objective_value')}",
         f"objective_raw_value: {solution.get('objective_raw_value')}",
         f"spectrum_size: {solution.get('spectrum_size')}",
+        f"solve_wall_time_sec: {solution.get('solve_wall_time_sec')}",
+        f"solver_time_sec: {solution.get('solver_time_sec')}",
+        f"max_rss_mb: {solution.get('max_rss_mb')}",
+        f"max_rss_delta_mb: {solution.get('max_rss_delta_mb')}",
         "",
     ]
 
-    for d in solution.get("demands", []):
+    demands = sort_demands(solution.get("demands", []))
+    for d in demands:
         demand_id = d.get("id")
         width = d.get("width")
         left = d.get("left_slot")
