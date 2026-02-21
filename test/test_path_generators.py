@@ -58,16 +58,16 @@ class TestBFS(unittest.TestCase):
         self.adj = sp.build_adj(self.edges)
 
     def test_bfs_returns_none_if_no_path(self):
-        p = sp.bfs_shortest_path(self.adj, 3, 0)
+        p = sp.get_shortest_path_bfs(self.adj, 3, 0)
         self.assertIsNone(p)
 
     def test_bfs_source_equals_target(self):
-        p = sp.bfs_shortest_path(self.adj, 2, 2)
+        p = sp.get_shortest_path_bfs(self.adj, 2, 2)
         self.assertEqual(p, [2])
 
     def test_bfs_returns_a_shortest_path(self):
         # shortest length from 0 to 4 is 2 edges
-        p = sp.bfs_shortest_path(self.adj, 0, 4)
+        p = sp.get_shortest_path_bfs(self.adj, 0, 4)
         self.assertIsNotNone(p)
         self.assertEqual(p[0], 0)
         self.assertEqual(p[-1], 4)
@@ -79,11 +79,11 @@ class TestBFS(unittest.TestCase):
 
     def test_bfs_respects_banned_nodes(self):
         # Ban node 1 and 2 and 3 => no path 0->4 possible
-        p = sp.bfs_shortest_path(self.adj, 0, 4, banned_nodes={1, 2, 3})
+        p = sp.get_shortest_path_bfs(self.adj, 0, 4, banned_nodes={1, 2, 3})
         self.assertIsNone(p)
 
         # Ban only node 1 => still possible via 0->2->4 or 0->3->4
-        p2 = sp.bfs_shortest_path(self.adj, 0, 4, banned_nodes={1})
+        p2 = sp.get_shortest_path_bfs(self.adj, 0, 4, banned_nodes={1})
         self.assertIsNotNone(p2)
         self.assertNotIn(1, p2)
         _assert_path_valid(self, self.edges, p2, 0, 4)
@@ -91,56 +91,35 @@ class TestBFS(unittest.TestCase):
     def test_bfs_respects_banned_out_edges(self):
         # Ban edge 0->1 and 0->2 and 0->3 => impossible
         banned_out = {0: {1, 2, 3}}
-        p = sp.bfs_shortest_path(self.adj, 0, 4, banned_out=banned_out)
+        p = sp.get_shortest_path_bfs(self.adj, 0, 4, banned_out=banned_out)
         self.assertIsNone(p)
 
         # Ban only 0->1 => path exists, but not using that edge
         banned_out = {0: {1}}
-        p2 = sp.bfs_shortest_path(self.adj, 0, 4, banned_out=banned_out)
+        p2 = sp.get_shortest_path_bfs(self.adj, 0, 4, banned_out=banned_out)
         self.assertIsNotNone(p2)
         self.assertNotEqual(tuple(p2[:2]), (0, 1))
         _assert_path_valid(self, self.edges, p2, 0, 4)
 
     def test_bfs_respects_banned_out_and_nodes_combined(self):
         # Force BFS to take 0->2->4 by banning node 3 and banning edge 0->1
-        p = sp.bfs_shortest_path(self.adj, 0, 4, banned_nodes={3}, banned_out={0: {1}})
+        p = sp.get_shortest_path_bfs(self.adj, 0, 4, banned_nodes={3}, banned_out={0: {1}})
         self.assertEqual(p, [0, 2, 4])
 
-
-class TestKShortestPathsEdges(unittest.TestCase):
-    def test_k_shortest_paths_basic(self):
-        edges = [(0, 1), (0, 2), (1, 3), (2, 3), (1, 2)]
-        paths = sp.k_shortest_paths(edges, 0, 3, 3)
-
-        self.assertEqual(len(paths), 3)
-
-        es = set(edges)
-        for p in paths:
-            self.assertEqual(p[0], 0)
-            self.assertEqual(p[-1], 3)
-            self.assertEqual(len(p), len(set(p)), msg=f"Path not simple: {p}")
-            for u, v in zip(p[:-1], p[1:]):
-                self.assertIn((u, v), es)
-
-        lens = [len(p) - 1 for p in paths]
-        self.assertEqual(lens, sorted(lens))
-
-        expected = {(0, 1, 3), (0, 2, 3), (0, 1, 2, 3)}
-        self.assertEqual({tuple(p) for p in paths}, expected)
 
 
 class TestKShortestPaths(unittest.TestCase):
     def test_k_shortest_paths_returns_empty_if_no_path(self):
         # 0 and 1 are disconnected
         edges = [(0, 2)]
-        paths = sp.k_shortest_paths(edges, 0, 1, 5)
+        paths = sp.get_k_shortest_paths(edges, 0, 1, 5)
         self.assertEqual(paths, [])
 
     def test_k_shortest_paths_returns_up_to_k_and_are_valid_simple_sorted(self):
         # Graph (directed):
         # 0->1, 0->2
         # 1->3, 2->3
-        # 1->2 (to create a longer 3rd path)
+        # 1->2
         # 3->5
         #
         # Shortest paths 0->1->3->5 and 0->2->3->5 (len 3 edges)
@@ -148,7 +127,7 @@ class TestKShortestPaths(unittest.TestCase):
         edges = [(0, 1), (0, 2), (1, 3), (2, 3), (1, 2), (3, 5)]
 
         k = 3
-        paths = sp.k_shortest_paths(edges, 0, 5, k)
+        paths = sp.get_k_shortest_paths(edges, 0, 5, k)
 
         self.assertLessEqual(len(paths), k)
         self.assertEqual(len(paths), 3)
@@ -171,20 +150,40 @@ class TestKShortestPaths(unittest.TestCase):
         # Only one path exists
         edges = [(0, 1), (1, 2), (2, 3)]
 
-        paths = sp.k_shortest_paths(edges, 0, 3, 10)
+        paths = sp.get_k_shortest_paths(edges, 0, 3, 10)
         self.assertEqual(paths, [[0, 1, 2, 3]])
 
     def test_k_shortest_paths_k_nonpositive(self):
         edges = [(0, 1)]
 
-        self.assertEqual(sp.k_shortest_paths(edges, 0, 1, 0), [])
-        self.assertEqual(sp.k_shortest_paths(edges, 0, 1, -3), [])
+        self.assertEqual(sp.get_k_shortest_paths(edges, 0, 1, 0), [])
+        self.assertEqual(sp.get_k_shortest_paths(edges, 0, 1, -3), [])
+
+    def test_k_shortest_paths_basic(self):
+        edges = [(0, 1), (0, 2), (1, 3), (2, 3), (1, 2)]
+        paths = sp.get_k_shortest_paths(edges, 0, 3, 3)
+
+        self.assertEqual(len(paths), 3)
+
+        es = set(edges)
+        for p in paths:
+            self.assertEqual(p[0], 0)
+            self.assertEqual(p[-1], 3)
+            self.assertEqual(len(p), len(set(p)), msg=f"Path not simple: {p}")
+            for u, v in zip(p[:-1], p[1:]):
+                self.assertIn((u, v), es)
+
+        lens = [len(p) - 1 for p in paths]
+        self.assertEqual(lens, sorted(lens))
+
+        expected = {(0, 1, 3), (0, 2, 3), (0, 1, 2, 3)}
+        self.assertEqual({tuple(p) for p in paths}, expected)
 
 
 class TestKShortestDisjointPaths(unittest.TestCase):
     def test_k_shortest_disjoint_paths_returns_empty_if_no_path(self):
         edge_list = [(0, 2)]
-        paths = sp.k_shortest_disjoint_paths(edge_list, 0, 1, 2)
+        paths = sp.get_k_shortest_disjoint_paths(edge_list, 0, 1, 2)
         self.assertEqual(paths, [])
 
     def test_k_shortest_disjoint_paths_edge_disjoint_and_valid(self):
@@ -192,7 +191,7 @@ class TestKShortestDisjointPaths(unittest.TestCase):
         # 0->1->4 and 0->2->4
         n = 5
         edges = [(0, 1), (1, 4), (0, 2), (2, 4), (1, 2), (2, 1)]
-        paths = sp.k_shortest_disjoint_paths(edges, 0, 4, 3)
+        paths = sp.get_k_shortest_disjoint_paths(edges, 0, 4, 3)
 
         # Only 2 edge-disjoint s->t paths exist here
         self.assertEqual(len(paths), 2)
@@ -211,13 +210,13 @@ class TestKShortestDisjointPaths(unittest.TestCase):
 
     def test_k_shortest_disjoint_paths_k_nonpositive(self):
         edges = [(0, 1)]
-        self.assertEqual(sp.k_shortest_disjoint_paths(edges, 0, 1, 0), [])
-        self.assertEqual(sp.k_shortest_disjoint_paths(edges, 0, 1, -1), [])
+        self.assertEqual(sp.get_k_shortest_disjoint_paths(edges, 0, 1, 0), [])
+        self.assertEqual(sp.get_k_shortest_disjoint_paths(edges, 0, 1, -1), [])
 
     def test_k_shortest_disjoint_paths_edge_disjoint(self):
         # Two edge-disjoint paths 0->1->4 and 0->2->4
         edges = [(0, 1), (1, 4), (0, 2), (2, 4), (1, 2), (2, 1)]
-        paths = sp.k_shortest_disjoint_paths(edges, 0, 4, 3)
+        paths = sp.get_k_shortest_disjoint_paths(edges, 0, 4, 3)
 
         self.assertEqual(len(paths), 2)
 

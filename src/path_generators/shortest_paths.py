@@ -1,8 +1,12 @@
 from collections import defaultdict
 from typing import List, Tuple, Dict, Optional, Set
+import heapq
 
 
 def build_adj(edges: List[Tuple[int, int]]) -> Dict[int, List[int]]:
+    """
+        Create a dict with nodes as keys and lists of adjacent nodes as values (with respect to direction).  
+    """
     adj: Dict[int, List[int]] = defaultdict(list)
     for u, v in edges:
         adj[u].append(v)
@@ -11,13 +15,20 @@ def build_adj(edges: List[Tuple[int, int]]) -> Dict[int, List[int]]:
     return adj
 
 
-def bfs_shortest_path(
+def get_shortest_path_bfs(
     adj: Dict[int, List[int]],
     source: int,
     target: int,
     banned_out: Optional[Dict[int, Set[int]]] = None,
     banned_nodes: Optional[Set[int]] = None,
 ) -> Optional[List[int]]:
+    """
+        Find shortest path from source to target in a graph represented by an edge list  by BFS .
+
+        Args:
+            banned_out: {node: set of banned ends for edges starting at the node}
+            banned_nodes: set of banned nodes
+    """
     path = None
 
     if source == target:
@@ -53,18 +64,21 @@ def bfs_shortest_path(
     return path
 
 
-def k_shortest_paths(
+def get_k_shortest_paths(
     edge_list: list, source: int, target: int, k: int
 ) -> List[List[int]]:
-    """Find k shortest paths from source to target in a graph represented by an edge list."""
+    """
+    Yen algorithm.
+    Find k shortest paths from source to target in a graph represented by an edge list.
+    """
     paths = []
 
     adj = build_adj(edge_list)
-    p0 = bfs_shortest_path(adj, source, target)
+    p0 = get_shortest_path_bfs(adj, source, target)
 
     if p0 is not None and k >= 1:
         paths = [p0]
-        candidates = []  # list of tuples (len, path)
+        candidates = []  # heap of tuples (len, path)
         candidates_seen = set()
 
         for _ in range(1, k):
@@ -81,7 +95,7 @@ def k_shortest_paths(
 
                 banned_nodes = set(root_path[:-1])
 
-                spur_path = bfs_shortest_path(
+                spur_path = get_shortest_path_bfs(
                     adj,
                     spur_node,
                     target,
@@ -96,19 +110,18 @@ def k_shortest_paths(
                 if cand_t in candidates_seen:
                     continue
                 candidates_seen.add(cand_t)
-                candidates.append((len(cand) - 1, cand_t))
+                heapq.heappush(candidates, (len(cand) - 1, cand_t))
 
             if not candidates:
                 break
 
-            candidates.sort(key=lambda x: x[0])
-            _, best_t = candidates.pop(0)
+            _, best_t = heapq.heappop(candidates)
             paths.append(list(best_t))
 
     return paths
 
 
-def k_shortest_disjoint_paths(
+def get_k_shortest_disjoint_paths(
     edge_list: list, source: int, target: int, k: int
 ) -> List[List[int]]:
     """Find k shortest disjoint paths from source to target in a graph represented by an edge list."""
@@ -118,7 +131,7 @@ def k_shortest_disjoint_paths(
 
     if k >= 1:
         for _ in range(k):
-            p = bfs_shortest_path(adj, source, target, banned_out=banned_out)
+            p = get_shortest_path_bfs(adj, source, target, banned_out=banned_out)
             if p is None:
                 break
             paths.append(p)
