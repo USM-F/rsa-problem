@@ -5,7 +5,7 @@ import heapq
 
 def build_adj(edges: List[Tuple[int, int]]) -> Dict[int, List[int]]:
     """
-        Create a dict with nodes as keys and lists of adjacent nodes as values (with respect to direction).  
+    Create a dict with nodes as keys and lists of adjacent nodes as values (with respect to direction).
     """
     adj: Dict[int, List[int]] = defaultdict(list)
     for u, v in edges:
@@ -23,11 +23,11 @@ def get_shortest_path_bfs(
     banned_nodes: Optional[Set[int]] = None,
 ) -> Optional[List[int]]:
     """
-        Find shortest path from source to target in a graph represented by an edge list  by BFS .
+    Find shortest path from source to target in a graph represented by an edge list  by BFS .
 
-        Args:
-            banned_out: {node: set of banned ends for edges starting at the node}
-            banned_nodes: set of banned nodes
+    Args:
+        banned_out: {node: set of banned ends for edges starting at the node}
+        banned_nodes: set of banned nodes
     """
     path = None
 

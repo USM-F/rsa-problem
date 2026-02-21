@@ -103,9 +103,10 @@ class TestBFS(unittest.TestCase):
 
     def test_bfs_respects_banned_out_and_nodes_combined(self):
         # Force BFS to take 0->2->4 by banning node 3 and banning edge 0->1
-        p = sp.get_shortest_path_bfs(self.adj, 0, 4, banned_nodes={3}, banned_out={0: {1}})
+        p = sp.get_shortest_path_bfs(
+            self.adj, 0, 4, banned_nodes={3}, banned_out={0: {1}}
+        )
         self.assertEqual(p, [0, 2, 4])
-
 
 
 class TestKShortestPaths(unittest.TestCase):
