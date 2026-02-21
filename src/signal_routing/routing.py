@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any, Iterable, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, Optional, Tuple
 
 from omegaconf import DictConfig, OmegaConf
 
@@ -31,6 +31,7 @@ def run_solve(
     overrides: Iterable[str],
     config_dir: Optional[Path] = None,
     config_name: str = "config",
+    formulation: Optional[str] = None,
 ) -> int:
     """Run the full solve pipeline and persist artifacts."""
     ov_list = list(overrides)
@@ -45,10 +46,13 @@ def run_solve(
         config_dir=(Path(config_dir) if config_dir is not None else None),
         config_name=config_name,
     )
+    resolved_formulation = _resolve_formulation(cfg, formulation=formulation)
+    _patch_run_tag_for_formulation(cfg, resolved_formulation)
 
     run_paths = build_run_paths(cfg)
     log = setup_logging(run_paths.run_dir, cfg, base_dir=base_dir)
     log.info("Run directory: %s", run_paths.run_dir)
+    log.info("Formulation: %s", resolved_formulation)
     log.info("Visualization enabled: %s", bool(cfg.run.enable_visualization))
 
     try:
@@ -70,8 +74,10 @@ def run_solve(
                 copy_input_file(request_path, run_paths.run_dir)
                 copy_input_file(resolved_graph_path, run_paths.run_dir)
 
+        solver = _select_solver(resolved_formulation)
+
         with stage(log, "optimization"):
-            solution = solve_node_link(instance, cfg, logger=log)
+            solution = solver(instance, cfg, logger=log)
 
         with stage(log, "save-solution"):
             write_solution_txt(solution, run_paths.solution_file)
@@ -94,6 +100,56 @@ def run_solve(
         log.error("Run failed: %s", exc)
         log.debug("Traceback:", exc_info=True)
         return 1
+
+
+def _resolve_formulation(cfg: DictConfig, *, formulation: Optional[str]) -> str:
+    """Resolve formulation from explicit arg or cfg.solver.model."""
+    if formulation is not None:
+        f = _normalize_formulation(formulation)
+        OmegaConf.update(cfg, "solver.model", f, force_add=True)
+        return f
+
+    raw = OmegaConf.select(cfg, "solver.model", default="node_link")
+    f = _normalize_formulation(str(raw))
+    OmegaConf.update(cfg, "solver.model", f, force_add=True)
+    return f
+
+
+def _normalize_formulation(value: str) -> str:
+    """Normalize formulation string to canonical values."""
+    v = str(value).strip().lower()
+    if v in ("node_link", "nodelink", "node-link"):
+        return "node_link"
+    if v in ("path_link", "pathlink", "path-link"):
+        return "path_link"
+    raise ValueError(
+        f"Unknown solver.model/formulation: {value!r} (expected 'node_link' or 'path_link')."
+    )
+
+
+def _select_solver(formulation: str) -> Callable[..., Dict[str, Any]]:
+    """Select solver function by formulation name."""
+    f = str(formulation).strip().lower()
+    if f == "node_link":
+        return solve_node_link
+    if f == "path_link":
+        from src.signal_routing.path_link.optimizer import solve_path_link
+
+        return solve_path_link
+    raise ValueError(
+        f"Unknown formulation: {formulation!r} (expected 'node_link' or 'path_link')."
+    )
+
+
+def _patch_run_tag_for_formulation(cfg: DictConfig, formulation: str) -> None:
+    """Patch run.tag when user uses path-link with a node-link config."""
+    f = str(formulation).strip().lower()
+    if f != "path_link":
+        return
+    if not hasattr(cfg, "run") or not hasattr(cfg.run, "tag"):
+        return
+    if str(cfg.run.tag) == "node_link":
+        OmegaConf.update(cfg, "run.tag", "path_link", force_add=True)
 
 
 def _build_effective_cfg(

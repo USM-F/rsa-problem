@@ -13,21 +13,33 @@ def main(argv: Optional[List[str]] = None) -> None:
     """Run the RSA CLI."""
     args = _parse_args(argv)
     config_dir, config_name = _resolve_config_spec(args)
+    has_external_config = config_dir is not None
 
-    if args.command == "solve-node-link":
-        _validate_required_io_args(args, has_external_config=config_dir is not None)
+    if args.command in ("solve-node-link", "solve-path-link"):
+        _validate_required_io_args(args, has_external_config=has_external_config)
         overrides = _build_overrides(args)
+
+        if not has_external_config:
+            formulation = (
+                "node_link" if args.command == "solve-node-link" else "path_link"
+            )
+            if formulation == "path_link" and args.run_tag is None:
+                overrides.append("run.tag=path_link")
+        else:
+            formulation = None
+
         exit_code = run_solve(
             overrides=overrides,
             config_dir=config_dir,
             config_name=config_name,
+            formulation=formulation,
         )
         raise SystemExit(exit_code)
 
     raise SystemExit(2)
 
 
-def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
+def _parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     """Parse CLI arguments."""
     parser = argparse.ArgumentParser(
         prog="RSA problem solver",
@@ -38,72 +50,91 @@ def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
 
     sub = parser.add_subparsers(dest="command", required=True)
 
-    solve = sub.add_parser(
+    solve_node = sub.add_parser(
         "solve-node-link",
         help="Solve RSA instance (node-link formulation).",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
-    _add_config_args(solve, suppress_defaults=True)
+    _add_config_args(solve_node, suppress_defaults=True)
+    _add_solve_common_args(solve_node)
 
-    solve.add_argument(
+    solve_path = sub.add_parser(
+        "solve-path-link",
+        help="Solve RSA instance (path-link formulation).",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    _add_config_args(solve_path, suppress_defaults=True)
+    _add_solve_common_args(solve_path)
+
+    return parser.parse_args(argv)
+
+
+def _add_solve_common_args(parser: argparse.ArgumentParser) -> None:
+    """Add common solve args shared by formulations."""
+    parser.add_argument(
         "--requests-dir", default=None, help="Directory with request TXT."
     )
-    solve.add_argument(
+    parser.add_argument(
         "--request-name",
         default=None,
         help="Request TXT file name inside --requests-dir (e.g. UKNet_40_110.txt).",
     )
 
-    solve.add_argument("--graphs-dir", default=None, help="Directory with graph TXT.")
-    solve.add_argument(
+    parser.add_argument("--graphs-dir", default=None, help="Directory with graph TXT.")
+    parser.add_argument(
         "--graph-name",
         default=None,
         help="Graph TXT file name inside --graphs-dir (e.g. UKNet_graph.txt).",
     )
 
-    solve.add_argument(
+    parser.add_argument(
         "--runs-dir",
         default=None,
         help="Override run.root_dir from config/defaults.",
     )
-    solve.add_argument(
+    parser.add_argument(
         "--run-mode",
         choices=["new", "overwrite"],
         default=None,
         help="Override run.mode from config/defaults.",
     )
+    parser.add_argument(
+        "--run-tag",
+        default=None,
+        help="Override run.tag from config/defaults.",
+    )
 
-    solve.add_argument(
+    parser.add_argument(
         "--solver-type",
         default=None,
         help="Override solver.type (e.g. CP_SAT, SCIP, GUROBI).",
     )
-    solve.add_argument(
+    parser.add_argument(
         "--time-limit-sec",
         type=float,
         default=None,
         help="Override solver.time_limit_sec.",
     )
-    solve.add_argument(
+    parser.add_argument(
         "--threads",
         type=int,
         default=None,
         help="Override solver.threads (use 1 for determinism).",
     )
-    solve.add_argument(
+    parser.add_argument(
         "--relative-gap",
         type=float,
         default=None,
         help="Override solver.relative_gap.",
     )
-    solve.add_argument(
+    parser.add_argument(
         "--random-seed",
         type=int,
         default=None,
         help="Override solver.random_seed.",
     )
 
-    out_group = solve.add_mutually_exclusive_group()
+    out_group = parser.add_mutually_exclusive_group()
     out_group.add_argument(
         "--enable-output",
         action="store_true",
@@ -115,7 +146,7 @@ def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
         help="Hide solver output on console (forces solver.enable_output=false).",
     )
 
-    viz_group = solve.add_mutually_exclusive_group()
+    viz_group = parser.add_mutually_exclusive_group()
     viz_group.add_argument(
         "--visualize",
         action="store_true",
@@ -126,8 +157,6 @@ def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
         action="store_true",
         help="Disable visualization artifacts (forces run.enable_visualization=false).",
     )
-
-    return parser.parse_args(argv)
 
 
 def _add_config_args(
@@ -240,6 +269,8 @@ def _build_overrides(args: argparse.Namespace) -> List[str]:
         overrides.append(f"run.root_dir={Path(args.runs_dir).expanduser().resolve()}")
     if args.run_mode is not None:
         overrides.append(f"run.mode={args.run_mode}")
+    if args.run_tag is not None:
+        overrides.append(f"run.tag={args.run_tag}")
 
     if args.solver_type is not None:
         overrides.append(f"solver.type={args.solver_type}")

@@ -17,6 +17,7 @@ def default_node_link_config() -> DictConfig:
             "relative_gap": 0.01,
             "random_seed": 42,
             "enable_output": False,
+            "model": "node_link",
         },
         "model": {
             "add_degree_constraints": True,
@@ -25,6 +26,12 @@ def default_node_link_config() -> DictConfig:
             "add_makespan_constraints": True,
             "add_path_length_of": True,
             "add_spectrum_size_of": True,
+            "path_link": {
+                "generator": "shortest",
+                "max_paths": 8,
+                "max_hops": None,
+                "disjoint": False,
+            },
         },
         "run": {
             "root_dir": "runs",
