@@ -2,7 +2,7 @@ import unittest
 from typing import List, Tuple, Set
 
 import src.path_generators.shortest_paths as sp
-import src.path_generators.penalized_paths as mop
+import src.path_generators.penalized_paths as pp
 
 
 def _edges_of_path(path: List[int]) -> Set[Tuple[int, int]]:
@@ -245,29 +245,39 @@ class TestDijkstra(unittest.TestCase):
         self.weights = {(u, v): 1.0 for u, v in self.edges}
 
     def test_returns_none_if_no_path(self):
-        p = mop.get_shortest_path_dijkstra(self.adj, self.weights, 2, 0)
+        p = pp.get_shortest_path_dijkstra(self.adj, self.weights, 2, 0)
         self.assertIsNone(p)
 
     def test_source_equals_target(self):
-        p = mop.get_shortest_path_dijkstra(self.adj, self.weights, 1, 1)
+        p = pp.get_shortest_path_dijkstra(self.adj, self.weights, 1, 1)
         self.assertEqual(p, [1])
 
     def test_returns_a_shortest_path(self):
         # With all weights = 1.0, it behaves like BFS
-        p = mop.get_shortest_path_dijkstra(self.adj, self.weights, 0, 2)
-        self.assertIsNotNone(p)
-        self.assertEqual(p[0], 0)
-        self.assertEqual(p[-1], 2)
-        _assert_path_valid(self, self.edges, p, 0, 2)
+        p_dijkstra = pp.get_shortest_path_dijkstra(self.adj, self.weights, 0, 2)
+        p_bfs = sp.get_shortest_path_bfs(self.adj, 0, 2)
 
-        # Expecting one of the two shortest paths
-        self.assertIn(tuple(p), {(0, 1, 2), (0, 3, 2)})
+        self.assertIsNotNone(p_dijkstra)
+        self.assertIsNotNone(p_bfs)
+
+        # Both algorithms should find a path of the exact same length
+        self.assertEqual(len(p_dijkstra), len(p_bfs))
+
+        self.assertEqual(p_dijkstra[0], 0)
+        self.assertEqual(p_dijkstra[-1], 2)
+
+        _assert_path_valid(self, self.edges, p_dijkstra, 0, 2)
+        _assert_path_valid(self, self.edges, p_bfs, 0, 2)
+
+        # Expecting one of the two shortest paths for both algorithms
+        self.assertIn(tuple(p_dijkstra), {(0, 1, 2), (0, 3, 2)})
+        self.assertIn(tuple(p_bfs), {(0, 1, 2), (0, 3, 2)})
 
     def test_respects_weights(self):
         # Increase the weight of 0->1 heavily
         self.weights[(0, 1)] = 10.0
 
-        p = mop.get_shortest_path_dijkstra(self.adj, self.weights, 0, 2)
+        p = pp.get_shortest_path_dijkstra(self.adj, self.weights, 0, 2)
 
         # It must now strictly prefer 0->3->2
         self.assertIsNotNone(p)
@@ -283,7 +293,7 @@ class TestDijkstra(unittest.TestCase):
         self.weights[(0, 1)] = 5.0
         self.weights[(0, 3)] = 5.0
 
-        p = mop.get_shortest_path_dijkstra(self.adj, self.weights, 0, 2)
+        p = pp.get_shortest_path_dijkstra(self.adj, self.weights, 0, 2)
 
         # Should pick the 3-edge path because its sum (0.3) < (6.0)
         self.assertEqual(p, [0, 4, 5, 2])
@@ -292,13 +302,13 @@ class TestDijkstra(unittest.TestCase):
 class TestGetKDiversePaths(unittest.TestCase):
     def test_returns_empty_if_no_path(self):
         edges = [(0, 2)]
-        paths = mop.get_k_diverse_paths(edges, 0, 1, 3)
+        paths = pp.get_k_diverse_paths(edges, 0, 1, 3)
         self.assertEqual(paths, [])
 
     def test_nonpositive(self):
         edges = [(0, 1)]
-        self.assertEqual(mop.get_k_diverse_paths(edges, 0, 1, 0), [])
-        self.assertEqual(mop.get_k_diverse_paths(edges, 0, 1, -5), [])
+        self.assertEqual(pp.get_k_diverse_paths(edges, 0, 1, 0), [])
+        self.assertEqual(pp.get_k_diverse_paths(edges, 0, 1, -5), [])
 
     def test_basic_overlap_handling(self):
         # Graph:
@@ -306,7 +316,7 @@ class TestGetKDiversePaths(unittest.TestCase):
         # 0->2->3
         # 1->2
         edges = [(0, 1), (0, 2), (1, 3), (2, 3), (1, 2)]
-        paths = mop.get_k_diverse_paths(edges, 0, 3, 3)
+        paths = pp.get_k_diverse_paths(edges, 0, 3, 3)
 
         # Fascinatingly, it will only find 2 paths!
         # Path A: 0->1->3
@@ -326,7 +336,7 @@ class TestGetKDiversePaths(unittest.TestCase):
         # 0->2->4
         # 0->3->4
         edges = [(0, 1), (1, 4), (0, 2), (2, 4), (0, 3), (3, 4)]
-        paths = mop.get_k_diverse_paths(edges, 0, 4, 3)
+        paths = pp.get_k_diverse_paths(edges, 0, 4, 3)
 
         # Penalizing one doesn't affect the others.
         # It should easily find all 3.
@@ -339,7 +349,7 @@ class TestGetKDiversePaths(unittest.TestCase):
         edges = [(0, 1), (1, 2), (2, 3)]
 
         # Even if we request 10 paths, it should exhaust attempts and return 1
-        paths = mop.get_k_diverse_paths(edges, 0, 3, 10)
+        paths = pp.get_k_diverse_paths(edges, 0, 3, 10)
 
         self.assertEqual(len(paths), 1)
         self.assertEqual(paths, [[0, 1, 2, 3]])
@@ -351,7 +361,7 @@ class TestGetKDiversePaths(unittest.TestCase):
         # 2->3 is a bottleneck edge
         edges = [(0, 1), (1, 2), (2, 3), (0, 4), (4, 2)]
 
-        paths = mop.get_k_diverse_paths(edges, 0, 3, 2)
+        paths = pp.get_k_diverse_paths(edges, 0, 3, 2)
 
         self.assertEqual(len(paths), 2)
 
@@ -377,7 +387,7 @@ class TestGetKDiversePaths(unittest.TestCase):
         # Even penalized once (+1), the cheap path's cost is 4.0, which is < 8.0.
         # Eventually traverse the massive detour because it explicitly ignores
         # paths it has already yielded.
-        paths = mop.get_k_diverse_paths(edges, 0, 2, 2)
+        paths = pp.get_k_diverse_paths(edges, 0, 2, 2)
 
         self.assertEqual(len(paths), 2)
         self.assertEqual(paths[0], [0, 1, 2])
@@ -387,20 +397,20 @@ class TestGetKDiversePaths(unittest.TestCase):
 class TestSoftDisjointPaths(unittest.TestCase):
     def test_returns_empty_if_no_path(self):
         edges = [(0, 2)]
-        paths = mop.get_k_soft_disjoint_paths(edges, 0, 1, 3)
+        paths = pp.get_k_soft_disjoint_paths(edges, 0, 1, 3)
         self.assertEqual(paths, [])
 
     def test_nonpositive(self):
         edges = [(0, 1)]
-        self.assertEqual(mop.get_k_soft_disjoint_paths(edges, 0, 1, 0), [])
-        self.assertEqual(mop.get_k_soft_disjoint_paths(edges, 0, 1, -5), [])
+        self.assertEqual(pp.get_k_soft_disjoint_paths(edges, 0, 1, 0), [])
+        self.assertEqual(pp.get_k_soft_disjoint_paths(edges, 0, 1, -5), [])
 
     def test_soft_disjoint_stops_when_exhausted(self):
         # Only one path exists
         edges = [(0, 1), (1, 2), (2, 3)]
 
         # Requesting 10 paths, but only 1 exists
-        paths = mop.get_k_soft_disjoint_paths(edges, 0, 3, 10)
+        paths = pp.get_k_soft_disjoint_paths(edges, 0, 3, 10)
 
         self.assertEqual(len(paths), 1)
         self.assertEqual(paths, [[0, 1, 2, 3]])
@@ -412,7 +422,7 @@ class TestSoftDisjointPaths(unittest.TestCase):
         # 2->3 is a bottleneck edge
         edges = [(0, 1), (1, 2), (2, 3), (0, 4), (4, 2)]
 
-        paths = mop.get_k_soft_disjoint_paths(edges, 0, 3, 2)
+        paths = pp.get_k_soft_disjoint_paths(edges, 0, 3, 2)
 
         self.assertEqual(len(paths), 2)
         for p in paths:
@@ -432,7 +442,7 @@ class TestSoftDisjointPaths(unittest.TestCase):
         # 0->1 weight = 10.0, 1->2 weight = 10.0 -> Total cost = 20.0
         # Because 20.0 > 8.0, the algorithm takes the massive 8-edge detour
         # instead of trying to reuse the cheap path edges.
-        paths = mop.get_k_soft_disjoint_paths(edges, 0, 2, 2, penalty_factor=10.0)
+        paths = pp.get_k_soft_disjoint_paths(edges, 0, 2, 2, penalty_factor=10.0)
 
         self.assertEqual(len(paths), 2)
         self.assertEqual(paths[0], [0, 1, 2])
