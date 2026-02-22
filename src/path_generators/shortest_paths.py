@@ -1,67 +1,11 @@
+"""
+Shortest paths generators module
+"""
+
 from collections import defaultdict
 from typing import List, Tuple, Dict, Optional, Set
 import heapq
-
-
-def build_adj(edges: List[Tuple[int, int]]) -> Dict[int, List[int]]:
-    """
-    Create a dict with nodes as keys and lists of adjacent nodes as values (with respect to direction).
-    """
-    adj: Dict[int, List[int]] = defaultdict(list)
-    for u, v in edges:
-        adj[u].append(v)
-    for u in adj:
-        adj[u].sort()
-    return adj
-
-
-def get_shortest_path_bfs(
-    adj: Dict[int, List[int]],
-    source: int,
-    target: int,
-    banned_out: Optional[Dict[int, Set[int]]] = None,
-    banned_nodes: Optional[Set[int]] = None,
-) -> Optional[List[int]]:
-    """
-    Find shortest path from source to target in a graph represented by an edge list  by BFS .
-
-    Args:
-        banned_out: {node: set of banned ends for edges starting at the node}
-        banned_nodes: set of banned nodes
-    """
-    path = None
-
-    if source == target:
-        return [source]
-
-    banned_out = banned_out or {}
-    banned_nodes = banned_nodes or set()
-    if not source in banned_nodes and target not in banned_nodes:
-        q = [source]
-        parent = {source: -1}
-
-        while q:
-            u = q.pop(0)
-            ban_u = banned_out.get(u)
-            for v in adj.get(u, []):
-                if ban_u is not None and v in ban_u:
-                    continue
-                if v in banned_nodes:
-                    continue
-                if v in parent:
-                    continue
-                parent[v] = u
-                if v == target:
-                    path = [target]
-                    cur = target
-                    while parent[cur] != -1:
-                        cur = parent[cur]
-                        path.append(cur)
-                    path.reverse()
-                    break
-                q.append(v)
-
-    return path
+from .utils import build_adj, get_shortest_path_bfs
 
 
 def get_k_shortest_paths(

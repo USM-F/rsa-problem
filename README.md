@@ -1,4 +1,4 @@
-# RSA Problem Solver (Node-Link MILP) — OR-Tools MathOpt / Gurobi-ready
+# RSA Problem Solver (Node-Link MILP) — OR-Tools MathOpt
 
 Routing and Spectrum Allocation (RSA) solver using a **node-link MILP** formulation implemented with **Google OR-Tools MathOpt**.
 
