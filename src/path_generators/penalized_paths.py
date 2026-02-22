@@ -54,7 +54,7 @@ def get_k_penalized_paths(
     return paths
 
 
-def get_k_diverse_paths(
+def get_k_paths_additive_penalty(
     edge_list: List[Tuple[int, int]],
     source: int,
     target: int,
@@ -77,7 +77,7 @@ def get_k_diverse_paths(
     )
 
 
-def get_k_soft_disjoint_paths(
+def get_k_paths_multiplicative_penalty(
     edge_list: List[Tuple[int, int]],
     source: int,
     target: int,

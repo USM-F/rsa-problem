@@ -1,3 +1,5 @@
+import operator
+
 import unittest
 from typing import List, Tuple, Set
 
@@ -299,16 +301,135 @@ class TestDijkstra(unittest.TestCase):
         self.assertEqual(p, [0, 4, 5, 2])
 
 
-class TestGetKDiversePaths(unittest.TestCase):
+class TestGetKPenalizedPaths(unittest.TestCase):
+
+    def test_custom_lambda_penalty_function(self):
+        edges = [(0, 1), (1, 2), (0, 3), (3, 2)]
+
+        # Custom penalty: square the penalty value and add to weight
+        custom_penalty = lambda w, p: w + (p**2)
+
+        paths = pp.get_k_penalized_paths(
+            edge_list=edges,
+            source=0,
+            target=2,
+            k=2,
+            penalty_val=3.0,  # 3.0^2 = 9.0 added to edges
+            penalty_func=custom_penalty,
+        )
+
+        self.assertEqual(len(paths), 2)
+        expected = {(0, 1, 2), (0, 3, 2)}
+        self.assertEqual({tuple(p) for p in paths}, expected)
+
+    def test_edge_removal_penalty(self):
+        edges = [(0, 1), (1, 2), (0, 3), (3, 4), (4, 2)]
+
+        # Penalty function that completely replaces weight with the penalty value
+        replace_penalty = lambda w, p: p
+
+        paths = pp.get_k_penalized_paths(
+            edge_list=edges,
+            source=0,
+            target=2,
+            k=5,  # Ask for 5 paths, but only 2 exist
+            penalty_val=float("inf"),  # Edges become un-traversable
+            penalty_func=replace_penalty,
+        )
+
+        # Should only find 2 paths and stop when Dijkstra returns None
+        self.assertEqual(len(paths), 2)
+        expected = {(0, 1, 2), (0, 3, 4, 2)}
+        self.assertEqual({tuple(p) for p in paths}, expected)
+
+    def test_max_attempts_breaks_infinite_loop(self):
+        edges = [(0, 1), (1, 2)]
+
+        # A broken penalty function that does nothing (weight remains 1.0)
+        do_nothing_penalty = lambda w, p: w
+
+        # Ask for 3 paths. Max attempts should be k(3) * attemps_coeff(2) = 6.
+        paths = pp.get_k_penalized_paths(
+            edge_list=edges,
+            source=0,
+            target=2,
+            k=3,
+            penalty_val=1.0,
+            penalty_func=do_nothing_penalty,
+            attemps_coeff=2,
+        )
+
+        # It should find the path once, then fail to find any new unique paths
+        # in the next 5 attempts return the 1 path
+        self.assertEqual(len(paths), 1)
+        self.assertEqual(paths, [[0, 1, 2]])
+
+    def test_unreachable_target(self):
+        # Disconnected graph
+        edges = [(0, 1), (2, 3)]
+
+        paths = pp.get_k_penalized_paths(
+            edge_list=edges,
+            source=0,
+            target=3,
+            k=2,
+            penalty_val=1.0,
+            penalty_func=operator.add,
+        )
+
+        # Dijkstra returns None
+        self.assertEqual(paths, [])
+
+    def test_empty_edge_list(self):
+        paths = pp.get_k_penalized_paths(
+            edge_list=[],
+            source=0,
+            target=1,
+            k=3,
+            penalty_val=1.0,
+            penalty_func=operator.add,
+        )
+        self.assertEqual(paths, [])
+
+    def test_k_less_than_one(self):
+        edges = [(0, 1), (1, 2)]
+
+        self.assertEqual(
+            pp.get_k_penalized_paths(edges, 0, 2, 0, 1.0, operator.add), []
+        )
+        self.assertEqual(
+            pp.get_k_penalized_paths(edges, 0, 2, -10, 1.0, operator.add), []
+        )
+
+    def test_source_equals_target(self):
+        edges = [(0, 1), (1, 2)]
+
+        paths = pp.get_k_penalized_paths(
+            edge_list=edges,
+            source=0,
+            target=0,
+            k=2,
+            penalty_val=1.0,
+            penalty_func=operator.add,
+        )
+
+        # Depending on Dijkstra's implementation, returns [0] for start==target.
+        # If returns [0], the penalization loop `range(len(p) - 1)` doesn't execute (no edges).
+        # adds [0] to seen_paths, repeats, hits max_attempts, and returns [[0]].
+        # If Dijkstra returns None, it returns [].
+        self.assertTrue(paths == [[0]] or paths == [])
+
+
+class TestGetKPathsAdditivePenalty(unittest.TestCase):
     def test_returns_empty_if_no_path(self):
         edges = [(0, 2)]
-        paths = pp.get_k_diverse_paths(edges, 0, 1, 3)
+        paths = pp.get_k_paths_additive_penalty(edges, 0, 1, 3)
         self.assertEqual(paths, [])
 
     def test_nonpositive(self):
         edges = [(0, 1)]
-        self.assertEqual(pp.get_k_diverse_paths(edges, 0, 1, 0), [])
-        self.assertEqual(pp.get_k_diverse_paths(edges, 0, 1, -5), [])
+        self.assertEqual(pp.get_k_paths_additive_penalty(edges, 0, 1, 0), [])
+        self.assertEqual(pp.get_k_paths_additive_penalty(edges, 0, 1, -5), [])
 
     def test_basic_overlap_handling(self):
         # Graph:
@@ -316,7 +437,7 @@ class TestGetKDiversePaths(unittest.TestCase):
         # 0->2->3
         # 1->2
         edges = [(0, 1), (0, 2), (1, 3), (2, 3), (1, 2)]
-        paths = pp.get_k_diverse_paths(edges, 0, 3, 3)
+        paths = pp.get_k_paths_additive_penalty(edges, 0, 3, 3)
 
         # Fascinatingly, it will only find 2 paths!
         # Path A: 0->1->3
@@ -336,7 +457,7 @@ class TestGetKDiversePaths(unittest.TestCase):
         # 0->2->4
         # 0->3->4
         edges = [(0, 1), (1, 4), (0, 2), (2, 4), (0, 3), (3, 4)]
-        paths = pp.get_k_diverse_paths(edges, 0, 4, 3)
+        paths = pp.get_k_paths_additive_penalty(edges, 0, 4, 3)
 
         # Penalizing one doesn't affect the others.
         # It should easily find all 3.
@@ -349,7 +470,7 @@ class TestGetKDiversePaths(unittest.TestCase):
         edges = [(0, 1), (1, 2), (2, 3)]
 
         # Even if we request 10 paths, it should exhaust attempts and return 1
-        paths = pp.get_k_diverse_paths(edges, 0, 3, 10)
+        paths = pp.get_k_paths_additive_penalty(edges, 0, 3, 10)
 
         self.assertEqual(len(paths), 1)
         self.assertEqual(paths, [[0, 1, 2, 3]])
@@ -361,7 +482,7 @@ class TestGetKDiversePaths(unittest.TestCase):
         # 2->3 is a bottleneck edge
         edges = [(0, 1), (1, 2), (2, 3), (0, 4), (4, 2)]
 
-        paths = pp.get_k_diverse_paths(edges, 0, 3, 2)
+        paths = pp.get_k_paths_additive_penalty(edges, 0, 3, 2)
 
         self.assertEqual(len(paths), 2)
 
@@ -387,30 +508,30 @@ class TestGetKDiversePaths(unittest.TestCase):
         # Even penalized once (+1), the cheap path's cost is 4.0, which is < 8.0.
         # Eventually traverse the massive detour because it explicitly ignores
         # paths it has already yielded.
-        paths = pp.get_k_diverse_paths(edges, 0, 2, 2)
+        paths = pp.get_k_paths_additive_penalty(edges, 0, 2, 2)
 
         self.assertEqual(len(paths), 2)
         self.assertEqual(paths[0], [0, 1, 2])
         self.assertEqual(paths[1], [0, 3, 4, 5, 6, 7, 8, 2])
 
 
-class TestSoftDisjointPaths(unittest.TestCase):
+class TestGetKPathsMultiplicativePenalty(unittest.TestCase):
     def test_returns_empty_if_no_path(self):
         edges = [(0, 2)]
-        paths = pp.get_k_soft_disjoint_paths(edges, 0, 1, 3)
+        paths = pp.get_k_paths_multiplicative_penalty(edges, 0, 1, 3)
         self.assertEqual(paths, [])
 
     def test_nonpositive(self):
         edges = [(0, 1)]
-        self.assertEqual(pp.get_k_soft_disjoint_paths(edges, 0, 1, 0), [])
-        self.assertEqual(pp.get_k_soft_disjoint_paths(edges, 0, 1, -5), [])
+        self.assertEqual(pp.get_k_paths_multiplicative_penalty(edges, 0, 1, 0), [])
+        self.assertEqual(pp.get_k_paths_multiplicative_penalty(edges, 0, 1, -5), [])
 
-    def test_soft_disjoint_stops_when_exhausted(self):
+    def test_stops_when_exhausted(self):
         # Only one path exists
         edges = [(0, 1), (1, 2), (2, 3)]
 
         # Requesting 10 paths, but only 1 exists
-        paths = pp.get_k_soft_disjoint_paths(edges, 0, 3, 10)
+        paths = pp.get_k_paths_multiplicative_penalty(edges, 0, 3, 10)
 
         self.assertEqual(len(paths), 1)
         self.assertEqual(paths, [[0, 1, 2, 3]])
@@ -422,7 +543,7 @@ class TestSoftDisjointPaths(unittest.TestCase):
         # 2->3 is a bottleneck edge
         edges = [(0, 1), (1, 2), (2, 3), (0, 4), (4, 2)]
 
-        paths = pp.get_k_soft_disjoint_paths(edges, 0, 3, 2)
+        paths = pp.get_k_paths_multiplicative_penalty(edges, 0, 3, 2)
 
         self.assertEqual(len(paths), 2)
         for p in paths:
@@ -442,7 +563,9 @@ class TestSoftDisjointPaths(unittest.TestCase):
         # 0->1 weight = 10.0, 1->2 weight = 10.0 -> Total cost = 20.0
         # Because 20.0 > 8.0, the algorithm takes the massive 8-edge detour
         # instead of trying to reuse the cheap path edges.
-        paths = pp.get_k_soft_disjoint_paths(edges, 0, 2, 2, penalty_factor=10.0)
+        paths = pp.get_k_paths_multiplicative_penalty(
+            edges, 0, 2, 2, penalty_factor=10.0
+        )
 
         self.assertEqual(len(paths), 2)
         self.assertEqual(paths[0], [0, 1, 2])
