@@ -1,5 +1,5 @@
 """
-Minimal overlap paths generators module
+Penalized for overlap paths generators module
 """
 
 from typing import List, Tuple, Dict, Optional
