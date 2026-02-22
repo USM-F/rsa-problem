@@ -13,6 +13,7 @@ def get_k_diverse_paths(
     target: int,
     k: int,
     penalty: float = 1.0,
+    attemps_coeff: int = 10,
 ) -> List[List[int]]:
     """
     Find k distinct paths using an additive penalty (+1).
@@ -28,7 +29,7 @@ def get_k_diverse_paths(
         return paths
 
     # Safeguard against infinite loops if the graph doesn't have k distinct paths
-    max_attempts = k * 10
+    max_attempts = k * attemps_coeff
     attempts = 0
 
     while len(paths) < k and attempts < max_attempts:
@@ -58,6 +59,7 @@ def get_k_soft_disjoint_paths(
     target: int,
     k: int,
     penalty_factor: float = 10.0,
+    attemps_coeff: int = 10,
 ) -> List[List[int]]:
     """
     Find k distinct paths using a multiplicative penalty (*10).
@@ -73,7 +75,7 @@ def get_k_soft_disjoint_paths(
     if k < 1:
         return paths
 
-    max_attempts = k * 10
+    max_attempts = k * attemps_coeff
     attempts = 0
 
     while len(paths) < k and attempts < max_attempts:
