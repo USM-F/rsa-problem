@@ -6,9 +6,15 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
+from src.helpers.config_access import (
+    optional_bool,
+    optional_int,
+    optional_int_or_none,
+    optional_str,
+)
 from src.helpers.graph import DirectedGraph
 from src.path_generators import all_simple_paths, shortest_paths
-from src.signal_routing.node_link.instance import RsaInstance
+from src.signal_routing.instance import RsaInstance
 
 logger = logging.getLogger("rsa")
 
@@ -30,13 +36,13 @@ def generate_candidate_paths(
     g = instance.graph
 
     arc_to_idx = {(a.tail, a.head): e for e, a in enumerate(g.arcs)}
-    gen = _opt_str(cfg, "model.path_link.generator", default="shortest").lower()
-    max_paths = _opt_int(cfg, "model.path_link.max_paths", default=8)
-    max_hops = _opt_int_or_none(cfg, "model.path_link.max_hops", default=None)
-    disjoint = _opt_bool(cfg, "model.path_link.disjoint", default=False)
+    gen = optional_str(cfg, "model.path_link.generator", default="shortest").lower()
+    max_paths = optional_int(cfg, "model.path_link.max_paths", default=8)
+    max_hops = optional_int_or_none(cfg, "model.path_link.max_hops", default=None)
+    disjoint = optional_bool(cfg, "model.path_link.disjoint", default=False)
 
     out: List[Tuple[PathCandidate, ...]] = []
-    for d, dem in enumerate(instance.demands):
+    for dem in instance.demands:
         raw = _generate_for_demand(
             g,
             dem.source,
@@ -120,55 +126,3 @@ def _arc_idx(
     if arc not in arc_to_idx:
         raise ValueError(f"Path arc not found in graph: demand={demand_id} arc={arc}.")
     return int(arc_to_idx[arc])
-
-
-def _walk_attr(cfg: Any, dotted: str) -> Any:
-    """Walk attributes by dotted path and return None if missing."""
-    cur: Any = cfg
-    for part in dotted.split("."):
-        if not hasattr(cur, part):
-            return None
-        cur = getattr(cur, part)
-    return cur
-
-
-def _opt_str(cfg: Any, dotted: str, *, default: str) -> str:
-    """Read optional string config key."""
-    v = _walk_attr(cfg, dotted)
-    if v is None:
-        return str(default)
-    if not isinstance(v, str) or not v.strip():
-        raise ValueError(f"Config key must be a non-empty string: {dotted}")
-    return v.strip()
-
-
-def _opt_int(cfg: Any, dotted: str, *, default: int) -> int:
-    """Read optional int config key."""
-    v = _walk_attr(cfg, dotted)
-    if v is None:
-        return int(default)
-    if not isinstance(v, int):
-        raise ValueError(f"Config key must be an int: {dotted}")
-    return int(v)
-
-
-def _opt_int_or_none(cfg: Any, dotted: str, *, default: Optional[int]) -> Optional[int]:
-    """Read optional int-or-None config key."""
-    v = _walk_attr(cfg, dotted)
-    if v is None:
-        return default
-    if v is None:
-        return None
-    if not isinstance(v, int):
-        raise ValueError(f"Config key must be an int or None: {dotted}")
-    return int(v)
-
-
-def _opt_bool(cfg: Any, dotted: str, *, default: bool) -> bool:
-    """Read optional boolean config key."""
-    v = _walk_attr(cfg, dotted)
-    if v is None:
-        return bool(default)
-    if not isinstance(v, bool):
-        raise ValueError(f"Config key must be a bool: {dotted}")
-    return bool(v)

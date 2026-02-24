@@ -62,8 +62,8 @@ class TestVisualizationArtifactsExtra(unittest.TestCase):
             self.assertTrue(graph_png.exists())
             self.assertTrue(spectrum_png.exists())
 
-    def test_plot_spectrum_empty_solution_creates_placeholder(self):
-        """Test placeholder plot; why: infeasible cases still must produce artifact; expect: png exists; verify: path.exists()."""
+    def test_plot_spectrum_empty_solution_is_rejected(self):
+        """Test empty solution behavior; why: failed/infeasible runs must not produce artifacts; expect: ValueError; verify: assertRaises."""
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             graph_file = tmp_path / "g_graph.txt"
@@ -81,5 +81,6 @@ class TestVisualizationArtifactsExtra(unittest.TestCase):
             }
 
             spectrum_png = tmp_path / "spectrum.png"
-            plot_spectrum_usage_png(instance, solution, spectrum_png)
-            self.assertTrue(spectrum_png.exists())
+            with self.assertRaises(ValueError):
+                plot_spectrum_usage_png(instance, solution, spectrum_png)
+            self.assertFalse(spectrum_png.exists())

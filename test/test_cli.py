@@ -21,7 +21,7 @@ class TestCLI(unittest.TestCase):
         self.assertIn("RSA problem solver", result.stdout)
 
     def test_solve_node_link_help_without_config(self):
-        """Test solve-node-link --help without config; why: config is optional; expect: exit=0 and option names; verify: stdout includes flags."""
+        """Test solve-node-link --help; why: config is optional; expect: exit=0 and option names; verify: stdout includes core flags."""
         cmd = [
             "python3",
             str(MAIN_PATH),
@@ -40,19 +40,5 @@ class TestCLI(unittest.TestCase):
         self.assertIn("--solver-type", result.stdout)
         self.assertIn("--time-limit-sec", result.stdout)
         self.assertIn("--threads", result.stdout)
-
-    def test_solve_node_link_help_with_config(self):
-        """Test solve-node-link --help with config flags present; why: backward compatibility; expect: exit=0; verify: stdout contains --config-dir."""
-        cmd = [
-            "python3",
-            str(MAIN_PATH),
-            "--config-dir",
-            str(CONFIG_DIR),
-            "solve-node-link",
-            "--help",
-        ]
-        result = subprocess.run(
-            cmd, capture_output=True, text=True, cwd=Path(__file__).parent
-        )
-        self.assertEqual(result.returncode, 0, msg=result.stderr)
         self.assertIn("--config-dir", result.stdout)
+        self.assertIn("--config-file", result.stdout)

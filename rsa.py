@@ -46,7 +46,6 @@ def _parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         description="Routing and Spectrum Allocation (RSA) solver.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
-    _add_config_args(parser, suppress_defaults=False)
 
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -346,7 +345,7 @@ def _add_bool_override(
 def _add_config_args(
     parser: argparse.ArgumentParser, *, suppress_defaults: bool
 ) -> None:
-    """Add config-related options, optionally suppressing defaults for subparsers."""
+    """Add config-related options."""
     default_dir = argparse.SUPPRESS if suppress_defaults else None
     default_name = argparse.SUPPRESS if suppress_defaults else "config"
     default_file = argparse.SUPPRESS if suppress_defaults else None
@@ -355,7 +354,7 @@ def _add_config_args(
         "--config-dir",
         required=False,
         default=default_dir,
-        help="Optional Hydra config directory path (can be passed before or after the subcommand).",
+        help="Optional Hydra config directory path.",
     )
     parser.add_argument(
         "--config-name",
@@ -383,13 +382,6 @@ def _resolve_config_spec(args: argparse.Namespace) -> Tuple[Optional[Path], str]
             "Use either --config-file/--config or --config-dir/--config-name, not both."
         )
 
-    if (
-        cfg_file is None
-        and isinstance(cfg_dir, str)
-        and cfg_dir.strip().lower().endswith((".yaml", ".yml"))
-    ):
-        cfg_file, cfg_dir = cfg_dir, None
-
     if cfg_file is not None:
         p = Path(str(cfg_file)).expanduser().resolve()
         if p.suffix.lower() not in (".yaml", ".yml"):
@@ -403,7 +395,10 @@ def _resolve_config_spec(args: argparse.Namespace) -> Tuple[Optional[Path], str]
     if cfg_dir is None:
         return None, str(cfg_name)
 
-    return Path(str(cfg_dir)).expanduser().resolve(), str(cfg_name)
+    cfg_dir_p = Path(str(cfg_dir)).expanduser().resolve()
+    if cfg_dir_p.suffix.lower() in (".yaml", ".yml"):
+        raise ValueError("--config-dir must be a directory path, not a YAML file.")
+    return cfg_dir_p, str(cfg_name)
 
 
 def _validate_required_io_args(

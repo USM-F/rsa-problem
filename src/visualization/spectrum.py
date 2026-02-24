@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List
 
 import matplotlib
 
@@ -12,7 +12,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from src.helpers.demand_sorting import sort_demands
-from src.signal_routing.node_link.instance import RsaInstance
+from src.signal_routing.instance import RsaInstance
 
 logger = logging.getLogger("rsa")
 
@@ -23,8 +23,9 @@ def plot_spectrum_usage_png(
     """Plot left-slot allocations as horizontal bars with per-demand colors."""
     demands_raw = solution.get("demands", [])
     if not demands_raw:
-        _plot_empty(instance, solution, path)
-        return
+        raise ValueError(
+            "No demands in solution; refusing to generate spectrum artifact."
+        )
 
     demands = sort_demands(demands_raw)
     x_max = _used_spectrum_size(demands)
@@ -75,20 +76,3 @@ def _used_spectrum_size(demands: List[Dict[str, Any]]) -> int:
         width = int(d.get("width", 0))
         best = max(best, left + width)
     return int(best)
-
-
-def _plot_empty(instance: RsaInstance, solution: Dict[str, Any], path: Path) -> None:
-    """Save a deterministic placeholder spectrum plot."""
-    reason = str(solution.get("termination_reason"))
-    plt.figure(figsize=(10, 3))
-    plt.title(f"No spectrum allocations (termination: {reason})")
-    plt.xlabel("Frequency slot index")
-    plt.xlim(0, instance.spectrum_slots)
-    plt.yticks([])
-    plt.grid(axis="x", linestyle="--", alpha=0.35)
-
-    path.parent.mkdir(parents=True, exist_ok=True)
-    plt.tight_layout()
-    plt.savefig(path, dpi=150)
-    plt.close()
-    logger.debug("Saved empty spectrum visualization: path=%s", path)

@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.helpers.config_loader import load_node_link_config
+from src.helpers.config_loader import load_hydra_config
 
 TEST_CONFIG_DIR = Path(__file__).parent / "test_config"
 
@@ -14,7 +14,7 @@ class TestConfigLoaderExtra(unittest.TestCase):
 
     def test_load_config_from_dir_accepts_yaml_extension(self):
         """Test .yaml suffix normalization; why: user may pass config.yaml; expect: config loads; verify: required keys exist."""
-        cfg = load_node_link_config(
+        cfg = load_hydra_config(
             overrides=[],
             config_dir=TEST_CONFIG_DIR,
             config_name="test_node_link_config.yaml",
@@ -26,7 +26,7 @@ class TestConfigLoaderExtra(unittest.TestCase):
 
     def test_load_path_link_config_from_dir_accepts_yaml_extension(self):
         """Test path-link config load; why: both formulations must load; expect: config loads; verify: solver.model and model.path_link exist."""
-        cfg = load_node_link_config(
+        cfg = load_hydra_config(
             overrides=[],
             config_dir=TEST_CONFIG_DIR,
             config_name="test_path_link_config.yaml",
@@ -42,6 +42,6 @@ class TestConfigLoaderExtra(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             missing = Path(tmp) / "no_such_dir"
             with self.assertRaises(FileNotFoundError):
-                load_node_link_config(
+                load_hydra_config(
                     overrides=[], config_dir=missing, config_name="config"
                 )

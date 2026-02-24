@@ -8,7 +8,7 @@ from typing import Dict, Tuple
 
 from ortools.math_opt.python import mathopt
 
-from src.signal_routing.node_link.instance import RsaInstance
+from src.signal_routing.instance import RsaInstance
 
 logger = logging.getLogger("rsa")
 

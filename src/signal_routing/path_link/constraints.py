@@ -5,11 +5,11 @@ from __future__ import annotations
 import itertools
 import logging
 from dataclasses import dataclass
-from typing import Dict, Iterable, List, Optional, Tuple
+from typing import Dict, Iterable, List, Tuple
 
 from ortools.math_opt.python import mathopt
 
-from src.signal_routing.node_link.instance import RsaInstance
+from src.signal_routing.instance import RsaInstance
 from src.signal_routing.path_link.paths import PathCandidate
 from src.signal_routing.path_link.variables import PathLinkVariables
 

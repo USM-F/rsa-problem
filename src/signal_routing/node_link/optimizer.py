@@ -8,16 +8,21 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ortools.math_opt.python import mathopt
 
+from src.helpers.config_access import (
+    required_bool,
+    required_float,
+    required_int,
+    required_str,
+)
 from src.helpers.resource_usage import ResourceMonitor
 from src.helpers.solver_output_capture import capture_solver_output
+from src.signal_routing.instance import Demand, RsaInstance
 from src.signal_routing.node_link.constraints import (
     add_flow_conservation,
     add_makespan,
     add_non_overlap,
-    add_ordering_activation,
     add_path_degree_constraints,
 )
-from src.signal_routing.node_link.instance import Demand, RsaInstance
 from src.signal_routing.node_link.objectives import path_length_term, spectrum_size_term
 from src.signal_routing.node_link.variables import (
     NodeLinkVariables,
@@ -69,10 +74,10 @@ def solve_node_link(
         add_len=flags["add_path_length_of"],
     )
 
-    solver_type_str = _req_str(cfg, "solver.type")
+    solver_type_str = required_str(cfg, "solver.type")
     solver_type = _parse_solver_type(solver_type_str)
 
-    show_solver_output = _req_bool(cfg, "solver.enable_output")
+    show_solver_output = required_bool(cfg, "solver.enable_output")
     params = _build_solve_params(cfg, emit_solver_output=True)
     capture_level = logging.INFO if show_solver_output else logging.DEBUG
 
@@ -154,20 +159,20 @@ def _validate_instance(instance: RsaInstance) -> None:
 
 def _validate_cfg(cfg: Any) -> None:
     """Fail fast on missing config keys used by the mathematical core."""
-    _req_str(cfg, "solver.type")
-    _req_float(cfg, "solver.time_limit_sec")
-    _req_int(cfg, "solver.threads")
-    _req_float(cfg, "solver.relative_gap")
-    _req_int(cfg, "solver.random_seed")
-    _req_bool(cfg, "solver.enable_output")
+    required_str(cfg, "solver.type")
+    required_float(cfg, "solver.time_limit_sec")
+    required_int(cfg, "solver.threads")
+    required_float(cfg, "solver.relative_gap")
+    required_int(cfg, "solver.random_seed")
+    required_bool(cfg, "solver.enable_output")
 
-    _req_bool(cfg, "model.add_flow_conservation_constraints")
-    _req_bool(cfg, "model.add_degree_constraints")
-    _req_bool(cfg, "model.add_spectrum_non_overlap_constraints")
-    _req_bool(cfg, "model.add_makespan_constraints")
+    required_bool(cfg, "model.add_flow_conservation_constraints")
+    required_bool(cfg, "model.add_degree_constraints")
+    required_bool(cfg, "model.add_spectrum_non_overlap_constraints")
+    required_bool(cfg, "model.add_makespan_constraints")
 
-    _req_bool(cfg, "model.add_spectrum_size_of")
-    _req_bool(cfg, "model.add_path_length_of")
+    required_bool(cfg, "model.add_spectrum_size_of")
+    required_bool(cfg, "model.add_path_length_of")
 
 
 def _read_model_flags(cfg: Any) -> Dict[str, bool]:
@@ -180,7 +185,7 @@ def _read_model_flags(cfg: Any) -> Dict[str, bool]:
         "add_spectrum_size_of",
         "add_path_length_of",
     ]
-    return {k: _req_bool(cfg, f"model.{k}") for k in keys}
+    return {k: required_bool(cfg, f"model.{k}") for k in keys}
 
 
 def _validate_flag_consistency(flags: Dict[str, bool]) -> None:
@@ -207,7 +212,6 @@ def _add_constraints(
     if flags["add_makespan_constraints"]:
         add_makespan(model, instance, var)
     if flags["add_spectrum_non_overlap_constraints"]:
-        add_ordering_activation(model, instance, var)
         add_non_overlap(model, instance, var)
 
 
@@ -243,10 +247,10 @@ def _build_solve_params(
     cfg: Any, *, emit_solver_output: bool
 ) -> mathopt.SolveParameters:
     """Build MathOpt SolveParameters from cfg.solver."""
-    time_limit_sec = _req_float(cfg, "solver.time_limit_sec")
-    threads = _req_int(cfg, "solver.threads")
-    rel_gap = _req_float(cfg, "solver.relative_gap")
-    random_seed = _req_int(cfg, "solver.random_seed")
+    time_limit_sec = required_float(cfg, "solver.time_limit_sec")
+    threads = required_int(cfg, "solver.threads")
+    rel_gap = required_float(cfg, "solver.relative_gap")
+    random_seed = required_int(cfg, "solver.random_seed")
 
     params = mathopt.SolveParameters(enable_output=emit_solver_output)
 
@@ -407,45 +411,3 @@ def _order_arcs_as_path(
         (instance.graph.arcs[e].tail, instance.graph.arcs[e].head)
         for e in used_arcs_idx
     ]
-
-
-def _walk_attr(cfg: Any, dotted: str) -> Any:
-    """Walk attributes by dotted path."""
-    cur: Any = cfg
-    for part in dotted.split("."):
-        if not hasattr(cur, part):
-            raise ValueError(f"Missing required config key: {dotted}")
-        cur = getattr(cur, part)
-    return cur
-
-
-def _req_str(cfg: Any, dotted: str) -> str:
-    """Read a required string config key."""
-    v = _walk_attr(cfg, dotted)
-    if not isinstance(v, str) or not v.strip():
-        raise ValueError(f"Config key must be a non-empty string: {dotted}")
-    return v.strip()
-
-
-def _req_bool(cfg: Any, dotted: str) -> bool:
-    """Read a required boolean config key."""
-    v = _walk_attr(cfg, dotted)
-    if not isinstance(v, bool):
-        raise ValueError(f"Config key must be a bool: {dotted}")
-    return bool(v)
-
-
-def _req_int(cfg: Any, dotted: str) -> int:
-    """Read a required int config key."""
-    v = _walk_attr(cfg, dotted)
-    if not isinstance(v, int):
-        raise ValueError(f"Config key must be an int: {dotted}")
-    return int(v)
-
-
-def _req_float(cfg: Any, dotted: str) -> float:
-    """Read a required float config key."""
-    v = _walk_attr(cfg, dotted)
-    if not isinstance(v, (int, float)):
-        raise ValueError(f"Config key must be a float: {dotted}")
-    return float(v)

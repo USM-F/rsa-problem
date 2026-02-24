@@ -7,8 +7,8 @@ from typing import Any, Dict
 from omegaconf import DictConfig, OmegaConf
 
 
-def default_node_link_config() -> DictConfig:
-    """Return a minimal runnable default config for the node-link pipeline."""
+def default_config() -> DictConfig:
+    """Return a minimal runnable default config for the RSA pipeline."""
     raw: Dict[str, Any] = {
         "solver": {
             "type": "CP_SAT",
