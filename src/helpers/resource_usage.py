@@ -22,9 +22,9 @@ class ResourceUsage:
         return {
             "solve_wall_time_sec": float(self.wall_time_sec),
             "max_rss_mb": None if self.max_rss_mb is None else float(self.max_rss_mb),
-            "max_rss_delta_mb": None
-            if self.max_rss_delta_mb is None
-            else float(self.max_rss_delta_mb),
+            "max_rss_delta_mb": (
+                None if self.max_rss_delta_mb is None else float(self.max_rss_delta_mb)
+            ),
         }
 
 
