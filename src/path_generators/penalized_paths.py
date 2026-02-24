@@ -1,5 +1,5 @@
 """
-Penalized for overlap paths generators module
+Generate k paths with edge-overlap penalties to encourage distinct routes.
 """
 
 import operator
