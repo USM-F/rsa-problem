@@ -123,6 +123,8 @@ def _restore_python_std_streams(old_stdout: object, old_stderr: object) -> None:
             tmp_stderr.close()
         except Exception:
             pass
+
+
 @contextmanager
 def capture_solver_output(
     logger: logging.Logger,

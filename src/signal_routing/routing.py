@@ -192,6 +192,8 @@ def _close_run_file_handlers(run_dir: Path) -> None:
             keep.append(h)
 
         lg.handlers = keep
+
+
 def _is_within(path: Path, directory: Path) -> bool:
     """Return True when path is within directory."""
     try:
