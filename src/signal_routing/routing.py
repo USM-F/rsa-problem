@@ -147,35 +147,51 @@ def _cleanup_failed_run(run_dir: Path, *, log: logging.Logger) -> None:
 
 def _close_run_file_handlers(run_dir: Path) -> None:
     """Close file handlers pointing inside run_dir to allow directory cleanup."""
-    root = logging.getLogger()
-    keep: list[logging.Handler] = []
     run_dir_r = Path(run_dir).resolve()
 
-    for h in list(root.handlers):
-        if not isinstance(h, logging.FileHandler):
-            keep.append(h)
-            continue
-        base = getattr(h, "baseFilename", "")
-        try:
-            p = Path(str(base)).resolve()
-        except Exception:
-            keep.append(h)
-            continue
-        if _is_within(p, run_dir_r):
+    # Collect all loggers: root plus any explicitly created named loggers.
+    root = logging.getLogger()
+    loggers: list[logging.Logger] = [root]
+    for logger_obj in logging.Logger.manager.loggerDict.values():
+        if isinstance(logger_obj, logging.Logger):
+            loggers.append(logger_obj)
+
+    closed_handlers: set[int] = set()
+
+    for lg in loggers:
+        keep: list[logging.Handler] = []
+        for h in list(lg.handlers):
+            if not isinstance(h, logging.FileHandler):
+                keep.append(h)
+                continue
+
+            base = getattr(h, "baseFilename", "")
             try:
-                h.flush()
+                p = Path(str(base)).resolve()
             except Exception:
-                pass
-            try:
-                h.close()
-            except Exception:
-                pass
-            continue
-        keep.append(h)
+                keep.append(h)
+                continue
 
-    root.handlers = keep
+            if _is_within(p, run_dir_r):
+                # Ensure a handler shared by multiple loggers is only closed once.
+                hid = id(h)
+                if hid in closed_handlers:
+                    continue
+                closed_handlers.add(hid)
+                try:
+                    h.flush()
+                except Exception:
+                    pass
+                try:
+                    h.close()
+                except Exception:
+                    pass
+                # Do not re-attach this handler to the logger.
+                continue
 
+            keep.append(h)
 
+        lg.handlers = keep
 def _is_within(path: Path, directory: Path) -> bool:
     """Return True when path is within directory."""
     try:
