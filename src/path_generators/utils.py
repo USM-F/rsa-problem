@@ -27,7 +27,7 @@ def get_shortest_path_bfs(
     banned_nodes: Optional[Set[int]] = None,
 ) -> Optional[List[int]]:
     """
-    Find shortest path from source to target in a graph represented by an edge list  by BFS .
+    Find the shortest path from source to target in a graph represented by an adjacency list, using BFS.
 
     Args:
         banned_out: {node: set of banned ends for edges starting at the node}
