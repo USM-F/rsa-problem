@@ -75,22 +75,54 @@ def _pump_fd_lines(
         logger.log(level, "%s%s", prefix, tail)
 
 
+_redirected_stdout = None  # type: ignore[assignment]
+_redirected_stderr = None  # type: ignore[assignment]
+
+
 def _redirect_python_std_streams() -> Tuple[object, object]:
     """Redirect sys.stdout/sys.stderr to current fds (1/2) to also capture Python prints."""
+    global _redirected_stdout, _redirected_stderr
+
     old_stdout = sys.stdout
     old_stderr = sys.stderr
 
-    sys.stdout = os.fdopen(1, "w", buffering=1, encoding="utf-8", closefd=False)
-    sys.stderr = os.fdopen(2, "w", buffering=1, encoding="utf-8", closefd=False)
+    # Create wrappers for the existing stdout/stderr file descriptors without
+    # taking ownership of the underlying fds (closefd=False).
+    redirected_stdout = os.fdopen(1, "w", buffering=1, encoding="utf-8", closefd=False)
+    redirected_stderr = os.fdopen(2, "w", buffering=1, encoding="utf-8", closefd=False)
+
+    sys.stdout = redirected_stdout
+    sys.stderr = redirected_stderr
+
+    _redirected_stdout = redirected_stdout
+    _redirected_stderr = redirected_stderr
+
     return old_stdout, old_stderr
 
 
 def _restore_python_std_streams(old_stdout: object, old_stderr: object) -> None:
     """Restore sys.stdout/sys.stderr."""
+    global _redirected_stdout, _redirected_stderr
+
+    # Close the temporary wrappers, but keep fds 1/2 open (closefd=False).
+    tmp_stdout = _redirected_stdout
+    tmp_stderr = _redirected_stderr
+    _redirected_stdout = None
+    _redirected_stderr = None
+
     sys.stdout = old_stdout
     sys.stderr = old_stderr
 
-
+    if tmp_stdout is not None:
+        try:
+            tmp_stdout.close()
+        except Exception:
+            pass
+    if tmp_stderr is not None:
+        try:
+            tmp_stderr.close()
+        except Exception:
+            pass
 @contextmanager
 def capture_solver_output(
     logger: logging.Logger,
