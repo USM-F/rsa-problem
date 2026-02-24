@@ -5,6 +5,8 @@ Generate k paths with edge-overlap penalties to encourage distinct routes.
 import operator
 from typing import List, Tuple, Dict, Callable
 from .utils import build_adj, get_shortest_path_dijkstra
+
+
 def get_k_penalized_paths(
     edge_list: List[Tuple[int, int]],
     source: int,
