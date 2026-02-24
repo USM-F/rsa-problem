@@ -5,9 +5,6 @@ Penalized for overlap paths generators module
 import operator
 from typing import List, Tuple, Dict, Callable
 from .utils import build_adj, get_shortest_path_dijkstra
-import heapq
-
-
 def get_k_penalized_paths(
     edge_list: List[Tuple[int, int]],
     source: int,
