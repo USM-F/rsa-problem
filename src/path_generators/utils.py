@@ -62,7 +62,7 @@ def get_shortest_path_bfs(
                         cur = parent[cur]
                         path.append(cur)
                     path.reverse()
-                    break
+                    return path
                 q.append(v)
 
     return path
