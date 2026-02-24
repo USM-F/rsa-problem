@@ -413,11 +413,11 @@ class TestGetKPenalizedPaths(unittest.TestCase):
             penalty_func=operator.add,
         )
 
-        # Depending on Dijkstra's implementation, returns [0] for start==target.
-        # If returns [0], the penalization loop `range(len(p) - 1)` doesn't execute (no edges).
-        # adds [0] to seen_paths, repeats, hits max_attempts, and returns [[0]].
-        # If Dijkstra returns None, it returns [].
-        self.assertTrue(paths == [[0]] or paths == [])
+        # For the current Dijkstra implementation, source == target yields [0].
+        # The penalization loop `range(len(p) - 1)` doesn't execute (no edges),
+        # so [0] is added to seen_paths, attempts repeat until max_attempts,
+        # and the function deterministically returns [[0]].
+        self.assertEqual(paths, [[0]])
 
 
 class TestGetKPathsAdditivePenalty(unittest.TestCase):
