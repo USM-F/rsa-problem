@@ -1,83 +1,11 @@
-"""Shortest path utilities (BFS and Yen k-shortest) with JSON payload export."""
+"""
+Shortest paths generators module
+"""
 
-from __future__ import annotations
-
+from collections import defaultdict
+from typing import List
 import heapq
-import logging
-from collections import defaultdict, deque
-from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
-
-from src.helpers.graph import DirectedGraph
-
-logger = logging.getLogger("rsa")
-
-
-@dataclass(frozen=True)
-class Path:
-    """Single s->t path represented by nodes and arcs."""
-
-    nodes: Tuple[int, ...]
-    arcs: Tuple[Tuple[int, int], ...]
-
-
-def build_adj(edges: List[Tuple[int, int]]) -> Dict[int, List[int]]:
-    """Build deterministic adjacency dict from directed edges."""
-    adj: Dict[int, List[int]] = defaultdict(list)
-    for u, v in edges:
-        adj[u].append(v)
-    for u in adj:
-        adj[u].sort()
-    return adj
-
-
-def get_shortest_path_bfs(
-    adj: Dict[int, List[int]],
-    source: int,
-    target: int,
-    banned_out: Optional[Dict[int, Set[int]]] = None,
-    banned_nodes: Optional[Set[int]] = None,
-) -> Optional[List[int]]:
-    """Find a shortest s->t path by BFS with optional banned edges/nodes."""
-    if source == target:
-        return [source]
-
-    banned_out = banned_out or {}
-    banned_nodes = banned_nodes or set()
-    if source in banned_nodes or target in banned_nodes:
-        return None
-
-    q: deque[int] = deque([source])
-    parent: Dict[int, int] = {source: -1}
-
-    while q:
-        u = q.popleft()
-        ban_u = banned_out.get(u)
-        for v in adj.get(u, []):
-            if ban_u is not None and v in ban_u:
-                continue
-            if v in banned_nodes:
-                continue
-            if v in parent:
-                continue
-
-            parent[v] = u
-            if v == target:
-                return _reconstruct_path(parent, target)
-            q.append(v)
-
-    return None
-
-
-def _reconstruct_path(parent: Dict[int, int], target: int) -> List[int]:
-    """Reconstruct a path from BFS parent pointers."""
-    path = [target]
-    cur = target
-    while parent[cur] != -1:
-        cur = parent[cur]
-        path.append(cur)
-    path.reverse()
-    return path
+from .utils import build_adj, get_shortest_path_bfs
 
 
 def get_k_shortest_paths(
