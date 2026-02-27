@@ -6,7 +6,7 @@ import logging
 
 from ortools.math_opt.python import mathopt
 
-from src.signal_routing.node_link.instance import RsaInstance
+from src.signal_routing.instance import RsaInstance
 from src.signal_routing.node_link.variables import NodeLinkVariables
 
 logger = logging.getLogger("rsa")
@@ -48,33 +48,10 @@ def add_makespan(
     logger.debug("Makespan constraints added: %d", len(instance.demands))
 
 
-def add_ordering_activation(
-    model: mathopt.Model, instance: RsaInstance, var: NodeLinkVariables
-) -> None:
-    """Link ordering binaries to arc usage to reduce free symmetry."""
-    num_d = len(instance.demands)
-    num_e = len(instance.graph.arcs)
-    y = var.y
-    o = var.o
-    count = 0
-
-    for e in range(num_e):
-        for d1 in range(num_d):
-            y1 = y[(d1, e)]
-            for d2 in range(d1 + 1, num_d):
-                y2 = y[(d2, e)]
-                od = o[(d1, d2, e)]
-                model.add_linear_constraint(od <= y1)
-                model.add_linear_constraint(od <= y2)
-                count += 2
-
-    logger.debug("Ordering activation constraints added: %d", count)
-
-
 def add_non_overlap(
     model: mathopt.Model, instance: RsaInstance, var: NodeLinkVariables
 ) -> None:
-    """Add arc-wise non-overlap constraints with Big-M activation."""
+    """Add arc-wise non-overlap constraints with pair-level ordering binaries."""
     num_d = len(instance.demands)
     num_e = len(instance.graph.arcs)
     f = float(instance.spectrum_slots)
@@ -91,7 +68,7 @@ def add_non_overlap(
             for d2 in range(d1 + 1, num_d):
                 w2 = widths[d2]
                 y2 = y[(d2, e)]
-                od = o[(d1, d2, e)]
+                od = o[(d1, d2)]
 
                 model.add_linear_constraint(
                     l[d1] + w1 <= l[d2] + f * (1.0 - od) + f * (2.0 - y1 - y2),

@@ -13,7 +13,8 @@ import matplotlib.pyplot as plt
 import networkx as nx
 from matplotlib.patches import Patch
 
-from src.signal_routing.node_link.instance import RsaInstance
+from src.helpers.demand_sorting import sort_demands
+from src.signal_routing.instance import RsaInstance
 
 logger = logging.getLogger("rsa")
 
@@ -22,12 +23,16 @@ def plot_solution_graph_png(
     instance: RsaInstance, solution: Dict[str, Any], path: Path
 ) -> None:
     """Plot the network and highlight per-demand used arcs with different colors."""
+    demands_raw = solution.get("demands", [])
+    if not demands_raw:
+        raise ValueError("No demands in solution; refusing to generate graph artifact.")
+
     g = nx.DiGraph()
     g.add_nodes_from(range(1, instance.graph.num_nodes + 1))
     for arc in instance.graph.arcs:
         g.add_edge(arc.tail, arc.head)
 
-    demands = solution.get("demands", [])
+    demands = sort_demands(demands_raw)
     demand_edges: List[List[Tuple[int, int]]] = [
         [tuple(a) for a in d.get("arcs", [])] for d in demands
     ]

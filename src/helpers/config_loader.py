@@ -1,4 +1,4 @@
-"""Config loader for the node-link RSA pipeline."""
+"""Hydra config loader for RSA pipeline."""
 
 from __future__ import annotations
 
@@ -8,13 +8,13 @@ from typing import Iterable, Optional
 from omegaconf import DictConfig
 
 
-def load_node_link_config(
+def load_hydra_config(
     overrides: Optional[Iterable[str]] = None,
     *,
     config_dir: Path,
     config_name: str = "config",
 ) -> DictConfig:
-    """Load Hydra config for the node-link RSA pipeline."""
+    """Load Hydra config from a directory."""
     cfg_dir = Path(config_dir).expanduser().resolve()
     if not cfg_dir.exists():
         raise FileNotFoundError(f"Config directory not found: {cfg_dir}")

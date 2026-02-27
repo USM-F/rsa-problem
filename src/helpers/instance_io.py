@@ -8,7 +8,7 @@ from typing import List, Tuple
 
 from src.helpers.graph import DirectedGraph, read_graph_txt
 from src.helpers.text_parsing import parse_three_ints, parse_two_ints, read_data_lines
-from src.signal_routing.node_link.instance import Demand, RsaInstance
+from src.signal_routing.instance import Demand, RsaInstance
 
 logger = logging.getLogger("rsa")
 

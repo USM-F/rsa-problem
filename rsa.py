@@ -13,97 +13,145 @@ def main(argv: Optional[List[str]] = None) -> None:
     """Run the RSA CLI."""
     args = _parse_args(argv)
     config_dir, config_name = _resolve_config_spec(args)
+    has_external_config = config_dir is not None
 
-    if args.command == "solve-node-link":
-        _validate_required_io_args(args, has_external_config=config_dir is not None)
+    if args.command in ("solve-node-link", "solve-path-link"):
+        _validate_required_io_args(args, has_external_config=has_external_config)
         overrides = _build_overrides(args)
+
+        if not has_external_config:
+            formulation = (
+                "node_link" if args.command == "solve-node-link" else "path_link"
+            )
+            if formulation == "path_link" and args.run_tag is None:
+                overrides.append("run.tag=path_link")
+        else:
+            formulation = None
+
         exit_code = run_solve(
             overrides=overrides,
             config_dir=config_dir,
             config_name=config_name,
+            formulation=formulation,
         )
         raise SystemExit(exit_code)
 
     raise SystemExit(2)
 
 
-def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
+def _parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     """Parse CLI arguments."""
     parser = argparse.ArgumentParser(
         prog="RSA problem solver",
         description="Routing and Spectrum Allocation (RSA) solver.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
-    _add_config_args(parser, suppress_defaults=False)
 
     sub = parser.add_subparsers(dest="command", required=True)
 
-    solve = sub.add_parser(
+    solve_node = sub.add_parser(
         "solve-node-link",
         help="Solve RSA instance (node-link formulation).",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
-    _add_config_args(solve, suppress_defaults=True)
+    _add_config_args(solve_node, suppress_defaults=True)
+    _add_solve_common_args(solve_node)
+    _add_node_link_model_args(solve_node)
 
-    solve.add_argument(
+    solve_path = sub.add_parser(
+        "solve-path-link",
+        help="Solve RSA instance (path-link formulation).",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    _add_config_args(solve_path, suppress_defaults=True)
+    _add_solve_common_args(solve_path)
+    _add_path_link_model_args(solve_path)
+
+    return parser.parse_args(argv)
+
+
+def _add_solve_common_args(parser: argparse.ArgumentParser) -> None:
+    """Add common solve args shared by formulations."""
+    parser.add_argument(
         "--requests-dir", default=None, help="Directory with request TXT."
     )
-    solve.add_argument(
+    parser.add_argument(
         "--request-name",
         default=None,
         help="Request TXT file name inside --requests-dir (e.g. UKNet_40_110.txt).",
     )
 
-    solve.add_argument("--graphs-dir", default=None, help="Directory with graph TXT.")
-    solve.add_argument(
+    parser.add_argument("--graphs-dir", default=None, help="Directory with graph TXT.")
+    parser.add_argument(
         "--graph-name",
         default=None,
         help="Graph TXT file name inside --graphs-dir (e.g. UKNet_graph.txt).",
     )
 
-    solve.add_argument(
+    parser.add_argument(
         "--runs-dir",
         default=None,
         help="Override run.root_dir from config/defaults.",
     )
-    solve.add_argument(
+    parser.add_argument(
         "--run-mode",
         choices=["new", "overwrite"],
         default=None,
         help="Override run.mode from config/defaults.",
     )
+    parser.add_argument(
+        "--run-tag",
+        default=None,
+        help="Override run.tag from config/defaults.",
+    )
 
-    solve.add_argument(
+    copy_group = parser.add_mutually_exclusive_group()
+    copy_group.add_argument(
+        "--copy-inputs",
+        dest="copy_inputs",
+        action="store_true",
+        default=None,
+        help="Copy inputs into the run directory (overrides run.copy_inputs=true).",
+    )
+    copy_group.add_argument(
+        "--no-copy-inputs",
+        dest="copy_inputs",
+        action="store_false",
+        default=None,
+        help="Do not copy inputs into the run directory (overrides run.copy_inputs=false).",
+    )
+
+    parser.add_argument(
         "--solver-type",
         default=None,
         help="Override solver.type (e.g. CP_SAT, SCIP, GUROBI).",
     )
-    solve.add_argument(
+    parser.add_argument(
         "--time-limit-sec",
         type=float,
         default=None,
         help="Override solver.time_limit_sec.",
     )
-    solve.add_argument(
+    parser.add_argument(
         "--threads",
         type=int,
         default=None,
         help="Override solver.threads (use 1 for determinism).",
     )
-    solve.add_argument(
+    parser.add_argument(
         "--relative-gap",
         type=float,
         default=None,
         help="Override solver.relative_gap.",
     )
-    solve.add_argument(
+    parser.add_argument(
         "--random-seed",
         type=int,
         default=None,
         help="Override solver.random_seed.",
     )
 
-    out_group = solve.add_mutually_exclusive_group()
+    out_group = parser.add_mutually_exclusive_group()
     out_group.add_argument(
         "--enable-output",
         action="store_true",
@@ -115,7 +163,7 @@ def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
         help="Hide solver output on console (forces solver.enable_output=false).",
     )
 
-    viz_group = solve.add_mutually_exclusive_group()
+    viz_group = parser.add_mutually_exclusive_group()
     viz_group.add_argument(
         "--visualize",
         action="store_true",
@@ -127,13 +175,177 @@ def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
         help="Disable visualization artifacts (forces run.enable_visualization=false).",
     )
 
-    return parser.parse_args(argv)
+    parser.add_argument(
+        "--logging-config-file",
+        default=None,
+        help="Override logging.config_file (YAML dictConfig).",
+    )
+    parser.add_argument(
+        "--console-level",
+        default=None,
+        help="Override logging.console_level (e.g. INFO, DEBUG).",
+    )
+    parser.add_argument(
+        "--file-level",
+        default=None,
+        help="Override logging.file_level (e.g. DEBUG).",
+    )
+
+
+def _add_node_link_model_args(parser: argparse.ArgumentParser) -> None:
+    """Add node-link model flags to CLI."""
+    parser.set_defaults(
+        add_degree_constraints=None,
+        add_flow_conservation_constraints=None,
+        add_spectrum_non_overlap_constraints=None,
+        add_makespan_constraints=None,
+        add_path_length_of=None,
+        add_spectrum_size_of=None,
+    )
+
+    _add_bool_override(
+        parser,
+        dest="add_degree_constraints",
+        flag="add-degree-constraints",
+        help_true="Set model.add_degree_constraints=true.",
+        help_false="Set model.add_degree_constraints=false.",
+    )
+    _add_bool_override(
+        parser,
+        dest="add_flow_conservation_constraints",
+        flag="add-flow-conservation-constraints",
+        help_true="Set model.add_flow_conservation_constraints=true.",
+        help_false="Set model.add_flow_conservation_constraints=false.",
+    )
+    _add_bool_override(
+        parser,
+        dest="add_spectrum_non_overlap_constraints",
+        flag="add-spectrum-non-overlap-constraints",
+        help_true="Set model.add_spectrum_non_overlap_constraints=true.",
+        help_false="Set model.add_spectrum_non_overlap_constraints=false.",
+    )
+    _add_bool_override(
+        parser,
+        dest="add_makespan_constraints",
+        flag="add-makespan-constraints",
+        help_true="Set model.add_makespan_constraints=true.",
+        help_false="Set model.add_makespan_constraints=false.",
+    )
+    _add_bool_override(
+        parser,
+        dest="add_path_length_of",
+        flag="add-path-length-of",
+        help_true="Set model.add_path_length_of=true (secondary objective).",
+        help_false="Set model.add_path_length_of=false.",
+    )
+    _add_bool_override(
+        parser,
+        dest="add_spectrum_size_of",
+        flag="add-spectrum-size-of",
+        help_true="Set model.add_spectrum_size_of=true (primary objective).",
+        help_false="Set model.add_spectrum_size_of=false.",
+    )
+
+
+def _add_path_link_model_args(parser: argparse.ArgumentParser) -> None:
+    """Add path-link model flags and generator options to CLI."""
+    parser.set_defaults(
+        add_spectrum_non_overlap_constraints=None,
+        add_makespan_constraints=None,
+        add_path_length_of=None,
+        add_spectrum_size_of=None,
+        path_generator=None,
+        path_max_paths=None,
+        path_max_hops=None,
+        path_disjoint=None,
+    )
+
+    _add_bool_override(
+        parser,
+        dest="add_spectrum_non_overlap_constraints",
+        flag="add-spectrum-non-overlap-constraints",
+        help_true="Set model.add_spectrum_non_overlap_constraints=true.",
+        help_false="Set model.add_spectrum_non_overlap_constraints=false.",
+    )
+    _add_bool_override(
+        parser,
+        dest="add_makespan_constraints",
+        flag="add-makespan-constraints",
+        help_true="Set model.add_makespan_constraints=true.",
+        help_false="Set model.add_makespan_constraints=false.",
+    )
+    _add_bool_override(
+        parser,
+        dest="add_path_length_of",
+        flag="add-path-length-of",
+        help_true="Set model.add_path_length_of=true (secondary objective).",
+        help_false="Set model.add_path_length_of=false.",
+    )
+    _add_bool_override(
+        parser,
+        dest="add_spectrum_size_of",
+        flag="add-spectrum-size-of",
+        help_true="Set model.add_spectrum_size_of=true (primary objective).",
+        help_false="Set model.add_spectrum_size_of=false.",
+    )
+
+    parser.add_argument(
+        "--path-generator",
+        dest="path_generator",
+        choices=["shortest", "all_simple"],
+        default=None,
+        help="Override model.path_link.generator.",
+    )
+    parser.add_argument(
+        "--path-max-paths",
+        dest="path_max_paths",
+        type=int,
+        default=None,
+        help="Override model.path_link.max_paths (must be positive).",
+    )
+    parser.add_argument(
+        "--path-max-hops",
+        dest="path_max_hops",
+        type=int,
+        default=None,
+        help="Override model.path_link.max_hops (-1 means null/unlimited).",
+    )
+
+    disj_group = parser.add_mutually_exclusive_group()
+    disj_group.add_argument(
+        "--path-disjoint",
+        dest="path_disjoint",
+        action="store_true",
+        default=None,
+        help="Override model.path_link.disjoint=true.",
+    )
+    disj_group.add_argument(
+        "--path-not-disjoint",
+        dest="path_disjoint",
+        action="store_false",
+        default=None,
+        help="Override model.path_link.disjoint=false.",
+    )
+
+
+def _add_bool_override(
+    parser: argparse.ArgumentParser,
+    *,
+    dest: str,
+    flag: str,
+    help_true: str,
+    help_false: str,
+) -> None:
+    """Add a tri-state bool override as (--flag, --no-flag)."""
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(f"--{flag}", dest=dest, action="store_true", help=help_true)
+    group.add_argument(f"--no-{flag}", dest=dest, action="store_false", help=help_false)
 
 
 def _add_config_args(
     parser: argparse.ArgumentParser, *, suppress_defaults: bool
 ) -> None:
-    """Add config-related options, optionally suppressing defaults for subparsers."""
+    """Add config-related options."""
     default_dir = argparse.SUPPRESS if suppress_defaults else None
     default_name = argparse.SUPPRESS if suppress_defaults else "config"
     default_file = argparse.SUPPRESS if suppress_defaults else None
@@ -142,7 +354,7 @@ def _add_config_args(
         "--config-dir",
         required=False,
         default=default_dir,
-        help="Optional Hydra config directory path (can be passed before or after the subcommand).",
+        help="Optional Hydra config directory path.",
     )
     parser.add_argument(
         "--config-name",
@@ -170,13 +382,6 @@ def _resolve_config_spec(args: argparse.Namespace) -> Tuple[Optional[Path], str]
             "Use either --config-file/--config or --config-dir/--config-name, not both."
         )
 
-    if (
-        cfg_file is None
-        and isinstance(cfg_dir, str)
-        and cfg_dir.strip().lower().endswith((".yaml", ".yml"))
-    ):
-        cfg_file, cfg_dir = cfg_dir, None
-
     if cfg_file is not None:
         p = Path(str(cfg_file)).expanduser().resolve()
         if p.suffix.lower() not in (".yaml", ".yml"):
@@ -190,7 +395,10 @@ def _resolve_config_spec(args: argparse.Namespace) -> Tuple[Optional[Path], str]
     if cfg_dir is None:
         return None, str(cfg_name)
 
-    return Path(str(cfg_dir)).expanduser().resolve(), str(cfg_name)
+    cfg_dir_p = Path(str(cfg_dir)).expanduser().resolve()
+    if cfg_dir_p.suffix.lower() in (".yaml", ".yml"):
+        raise ValueError("--config-dir must be a directory path, not a YAML file.")
+    return cfg_dir_p, str(cfg_name)
 
 
 def _validate_required_io_args(
@@ -240,6 +448,11 @@ def _build_overrides(args: argparse.Namespace) -> List[str]:
         overrides.append(f"run.root_dir={Path(args.runs_dir).expanduser().resolve()}")
     if args.run_mode is not None:
         overrides.append(f"run.mode={args.run_mode}")
+    if args.run_tag is not None:
+        overrides.append(f"run.tag={args.run_tag}")
+
+    if getattr(args, "copy_inputs", None) is not None:
+        overrides.append(f"run.copy_inputs={'true' if args.copy_inputs else 'false'}")
 
     if args.solver_type is not None:
         overrides.append(f"solver.type={args.solver_type}")
@@ -262,7 +475,66 @@ def _build_overrides(args: argparse.Namespace) -> List[str]:
     if bool(args.no_visualize):
         overrides.append("run.enable_visualization=false")
 
+    if args.logging_config_file is not None:
+        overrides.append(f"logging.config_file={args.logging_config_file}")
+    if args.console_level is not None:
+        overrides.append(f"logging.console_level={args.console_level}")
+    if args.file_level is not None:
+        overrides.append(f"logging.file_level={args.file_level}")
+
+    _maybe_add_model_bool_override(
+        overrides, args, "add_degree_constraints", "model.add_degree_constraints"
+    )
+    _maybe_add_model_bool_override(
+        overrides,
+        args,
+        "add_flow_conservation_constraints",
+        "model.add_flow_conservation_constraints",
+    )
+    _maybe_add_model_bool_override(
+        overrides,
+        args,
+        "add_spectrum_non_overlap_constraints",
+        "model.add_spectrum_non_overlap_constraints",
+    )
+    _maybe_add_model_bool_override(
+        overrides,
+        args,
+        "add_makespan_constraints",
+        "model.add_makespan_constraints",
+    )
+    _maybe_add_model_bool_override(
+        overrides, args, "add_path_length_of", "model.add_path_length_of"
+    )
+    _maybe_add_model_bool_override(
+        overrides, args, "add_spectrum_size_of", "model.add_spectrum_size_of"
+    )
+
+    if getattr(args, "path_generator", None) is not None:
+        overrides.append(f"model.path_link.generator={args.path_generator}")
+    if getattr(args, "path_max_paths", None) is not None:
+        overrides.append(f"model.path_link.max_paths={int(args.path_max_paths)}")
+    if getattr(args, "path_max_hops", None) is not None:
+        if int(args.path_max_hops) < 0:
+            overrides.append("model.path_link.max_hops=null")
+        else:
+            overrides.append(f"model.path_link.max_hops={int(args.path_max_hops)}")
+    if getattr(args, "path_disjoint", None) is not None:
+        overrides.append(
+            f"model.path_link.disjoint={'true' if args.path_disjoint else 'false'}"
+        )
+
     return overrides
+
+
+def _maybe_add_model_bool_override(
+    overrides: List[str], args: argparse.Namespace, attr: str, dotted: str
+) -> None:
+    """Convert tri-state bool CLI option into an OmegaConf dotlist override."""
+    v = getattr(args, attr, None)
+    if v is None:
+        return
+    overrides.append(f"{dotted}={'true' if bool(v) else 'false'}")
 
 
 if __name__ == "__main__":

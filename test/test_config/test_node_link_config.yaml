@@ -5,6 +5,7 @@ solver:
   relative_gap: 0.0
   random_seed: 0
   enable_output: false
+  model: node_link
 
 model:
   add_degree_constraints: true

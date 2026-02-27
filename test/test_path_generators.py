@@ -302,7 +302,6 @@ class TestDijkstra(unittest.TestCase):
 
 
 class TestGetKPenalizedPaths(unittest.TestCase):
-
     def test_custom_lambda_penalty_function(self):
         edges = [(0, 1), (1, 2), (0, 3), (3, 2)]
 
