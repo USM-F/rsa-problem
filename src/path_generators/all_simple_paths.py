@@ -4,15 +4,16 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
+from typing import Iterator, List, Optional, Tuple
 
 from src.helpers.graph import DirectedGraph
+from src.path_generators.utils import nodes_to_arcs, validate_endpoints
 
 logger = logging.getLogger("rsa")
 
 
 @dataclass(frozen=True)
-class Path:
+class RoutePath:
     """Single s->t path represented by nodes and arcs."""
 
     nodes: Tuple[int, ...]
@@ -94,10 +95,10 @@ def generate_all_simple_paths(
     max_paths: Optional[int] = None,
     max_hops: Optional[int] = None,
     log: Optional[logging.Logger] = None,
-) -> List[Path]:
-    """Enumerate simple s->t paths and return them as Path objects."""
+) -> List[RoutePath]:
+    """Enumerate simple s->t paths and return them as RoutePath objects."""
     lg = log or logger
-    _validate_endpoints(graph, source, target)
+    validate_endpoints(graph, source, target)
     adj = build_sorted_adjacency(graph)
 
     effective_max_hops = (graph.num_nodes - 1) if max_hops is None else int(max_hops)
@@ -110,7 +111,7 @@ def generate_all_simple_paths(
             max_hops=effective_max_hops,
         )
     )
-    out = [Path(nodes=tuple(p), arcs=_nodes_to_arcs(p)) for p in nodes_paths]
+    out = [RoutePath(nodes=tuple(p), arcs=nodes_to_arcs(p)) for p in nodes_paths]
     lg.info(
         "Generated simple paths: %d (source=%d target=%d max_paths=%s max_hops=%s)",
         len(out),
@@ -120,54 +121,3 @@ def generate_all_simple_paths(
         str(effective_max_hops),
     )
     return out
-
-
-def generate_paths_payload(
-    graph: DirectedGraph,
-    demand_id: str,
-    source: int,
-    target: int,
-    *,
-    max_paths: Optional[int] = None,
-    max_hops: Optional[int] = None,
-    log: Optional[logging.Logger] = None,
-) -> Dict[str, Any]:
-    """Generate JSON-ready payload for one demand (arcs stored as [u,v] pairs)."""
-    paths = generate_all_simple_paths(
-        graph,
-        source,
-        target,
-        max_paths=max_paths,
-        max_hops=max_hops,
-        log=log,
-    )
-    return {
-        str(demand_id): {
-            "source": int(source),
-            "target": int(target),
-            "paths": [_path_to_json_record(p) for p in paths],
-        }
-    }
-
-
-def _path_to_json_record(path: Path) -> Dict[str, Any]:
-    """Convert Path to a JSON-serializable dict."""
-    return {
-        "nodes": [int(x) for x in path.nodes],
-        "arcs": [[int(u), int(v)] for (u, v) in path.arcs],
-    }
-
-
-def _nodes_to_arcs(nodes: Sequence[int]) -> Tuple[Tuple[int, int], ...]:
-    """Convert node list [v0,v1,...,vk] to arc list [(v0,v1),...,(v{k-1},vk)]."""
-    if len(nodes) <= 1:
-        return tuple()
-    return tuple((int(u), int(v)) for u, v in zip(nodes[:-1], nodes[1:]))
-
-
-def _validate_endpoints(graph: DirectedGraph, source: int, target: int) -> None:
-    """Fail fast on invalid endpoints; no-path cases are handled by returning []."""
-    if not (1 <= int(source) <= graph.num_nodes):
-        raise ValueError(f"source out of range: {source} (num_nodes={graph.num_nodes})")
-    if not (1 <= int(target) <= graph.num_nodes):
-        raise ValueError(f"target out of range: {target} (num_nodes={graph.num_nodes})")

@@ -9,6 +9,8 @@ from typing import Any, Dict, Optional
 
 from omegaconf import DictConfig, OmegaConf
 
+from src.helpers.config_access import resolve_from_base
+
 _RSA_LOGGER_NAME = "rsa"
 
 
@@ -24,7 +26,7 @@ def setup_logging(
 
     cfg_dict: Dict[str, Any]
     if cfg_file:
-        logging_cfg_path = _resolve_from_base(base, cfg_file)
+        logging_cfg_path = resolve_from_base(base, cfg_file)
         if logging_cfg_path.exists():
             raw_cfg = OmegaConf.load(logging_cfg_path)
             as_container = OmegaConf.to_container(raw_cfg, resolve=True)
@@ -81,12 +83,6 @@ def _default_logging_dict() -> Dict[str, Any]:
             "rsa-test": {"level": "DEBUG"},
         },
     }
-
-
-def _resolve_from_base(base_dir: Path, rel_or_abs: str) -> Path:
-    """Resolve a path relative to base_dir if not absolute."""
-    p = Path(rel_or_abs).expanduser()
-    return p if p.is_absolute() else (base_dir / p).resolve()
 
 
 def _patch_logging_config(

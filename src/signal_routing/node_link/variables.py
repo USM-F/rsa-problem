@@ -38,20 +38,6 @@ def add_flow_variables(
     return y
 
 
-def add_makespan_variable(
-    model: mathopt.Model, instance: RsaInstance
-) -> mathopt.Variable:
-    """Add c integer spectrum envelope variable."""
-    max_width = max(d.width for d in instance.demands)
-    c = model.add_integer_variable(
-        lb=float(max_width), ub=float(instance.spectrum_slots), name="c"
-    )
-    logger.debug(
-        "Makespan variable added: lb=%d ub=%d", max_width, instance.spectrum_slots
-    )
-    return c
-
-
 def add_ordering_variables(
     model: mathopt.Model, instance: RsaInstance
 ) -> Dict[Tuple[int, int], mathopt.Variable]:
@@ -64,17 +50,3 @@ def add_ordering_variables(
     }
     logger.debug("Ordering variables added: %d", len(o))
     return o
-
-
-def add_left_slot_variables(
-    model: mathopt.Model, instance: RsaInstance
-) -> Dict[int, mathopt.Variable]:
-    """Add l[d] integer left-slot variables with tight bounds."""
-    l: Dict[int, mathopt.Variable] = {}
-    for d, demand in enumerate(instance.demands):
-        ub = instance.spectrum_slots - demand.width
-        if ub < 0:
-            raise ValueError(f"Demand {demand.demand_id} width exceeds spectrum_slots.")
-        l[d] = model.add_integer_variable(lb=0.0, ub=float(ub), name=f"l_d{d}")
-    logger.debug("Left-slot variables added: %d", len(l))
-    return l

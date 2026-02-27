@@ -9,6 +9,7 @@ from typing import Any, Callable, Dict, Iterable, Optional, Tuple
 
 from omegaconf import DictConfig, OmegaConf
 
+from src.helpers.config_access import required_str, resolve_from_base
 from src.helpers.config_loader import load_hydra_config
 from src.helpers.default_config import default_config, overrides_to_cfg
 from src.helpers.instance_io import load_instance
@@ -279,13 +280,13 @@ def _assert_file_created(path: Path, name: str) -> None:
 
 def _resolve_io_paths(cfg: DictConfig, *, base_dir: Path) -> Tuple[Path, Path]:
     """Resolve request/graph paths from (dir + file name) only."""
-    graphs_dir_raw = _required_str(cfg, "io.graphs_dir")
-    requests_dir_raw = _required_str(cfg, "io.requests_dir")
+    graphs_dir_raw = required_str(cfg, "io.graphs_dir")
+    requests_dir_raw = required_str(cfg, "io.requests_dir")
     graph_name = _required_file_name(cfg, "io.graph_name")
     request_name = _required_file_name(cfg, "io.request_name")
 
-    graphs_dir = _resolve_from_base(base_dir, graphs_dir_raw)
-    requests_dir = _resolve_from_base(base_dir, requests_dir_raw)
+    graphs_dir = resolve_from_base(base_dir, graphs_dir_raw)
+    requests_dir = resolve_from_base(base_dir, requests_dir_raw)
 
     request_path = (requests_dir / request_name).resolve()
     graph_path = (graphs_dir / graph_name).resolve()
@@ -307,48 +308,22 @@ def _resolve_io_paths(cfg: DictConfig, *, base_dir: Path) -> Tuple[Path, Path]:
 
 def _patch_cfg_io(cfg: DictConfig, *, base_dir: Path) -> None:
     """Patch cfg.io dirs as absolute strings for reproducible saved config."""
-    graphs_dir_raw = _required_str(cfg, "io.graphs_dir")
-    requests_dir_raw = _required_str(cfg, "io.requests_dir")
+    graphs_dir_raw = required_str(cfg, "io.graphs_dir")
+    requests_dir_raw = required_str(cfg, "io.requests_dir")
 
-    graphs_dir = _resolve_from_base(base_dir, graphs_dir_raw)
-    requests_dir = _resolve_from_base(base_dir, requests_dir_raw)
+    graphs_dir = resolve_from_base(base_dir, graphs_dir_raw)
+    requests_dir = resolve_from_base(base_dir, requests_dir_raw)
 
     OmegaConf.update(cfg, "io.graphs_dir", str(graphs_dir), force_add=True)
     OmegaConf.update(cfg, "io.requests_dir", str(requests_dir), force_add=True)
 
 
-def _required_str(cfg: DictConfig, dotted: str) -> str:
-    """Read a required non-empty string dotted key from DictConfig."""
-    val = _get_cfg_value(cfg, dotted)
-    if not isinstance(val, str) or not val.strip():
-        raise ValueError(
-            f"Missing required IO config key: {dotted} (provide CLI options or a config file)."
-        )
-    return val.strip()
-
-
 def _required_file_name(cfg: DictConfig, dotted: str) -> str:
     """Read a required file name key and reject paths."""
-    name = _required_str(cfg, dotted)
+    name = required_str(cfg, dotted)
     p = Path(name)
     if p.is_absolute() or str(p) != p.name:
         raise ValueError(
             f"Config key must be a file name only (no directories): {dotted}={name!r}"
         )
     return p.name
-
-
-def _get_cfg_value(cfg: DictConfig, dotted: str) -> Any:
-    """Read dotted key from DictConfig."""
-    cur: Any = cfg
-    for part in dotted.split("."):
-        if not hasattr(cur, part):
-            return None
-        cur = getattr(cur, part)
-    return cur
-
-
-def _resolve_from_base(base_dir: Path, rel_or_abs: str) -> Path:
-    """Resolve a path relative to base_dir if not absolute."""
-    p = Path(rel_or_abs).expanduser()
-    return p.resolve() if p.is_absolute() else (base_dir / p).resolve()

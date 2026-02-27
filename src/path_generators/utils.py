@@ -2,9 +2,11 @@
 Helper functions for path generators
 """
 
-from typing import List, Tuple, Dict, Optional, Set
+from typing import List, Tuple, Dict, Optional, Sequence, Set
 from collections import defaultdict
 import heapq
+
+from src.helpers.graph import DirectedGraph
 
 
 def build_adj(edges: List[Tuple[int, int]]) -> Dict[int, List[int]]:
@@ -115,3 +117,18 @@ def get_shortest_path_dijkstra(
     path.reverse()
 
     return path
+
+
+def nodes_to_arcs(nodes: Sequence[int]) -> Tuple[Tuple[int, int], ...]:
+    """Convert node list [v0,v1,...,vk] to arc list [(v0,v1),...,(v{k-1},vk)]."""
+    if len(nodes) <= 1:
+        return tuple()
+    return tuple((int(u), int(v)) for u, v in zip(nodes[:-1], nodes[1:]))
+
+
+def validate_endpoints(graph: DirectedGraph, source: int, target: int) -> None:
+    """Fail fast on invalid endpoints; no-path cases are handled by returning []."""
+    if not (1 <= int(source) <= graph.num_nodes):
+        raise ValueError(f"source out of range: {source} (num_nodes={graph.num_nodes})")
+    if not (1 <= int(target) <= graph.num_nodes):
+        raise ValueError(f"target out of range: {target} (num_nodes={graph.num_nodes})")

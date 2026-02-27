@@ -23,17 +23,6 @@ def load_instance(request_path: Path, graph_path: Path) -> Tuple[RsaInstance, Pa
     if not graph_path.exists():
         raise FileNotFoundError(f"Graph file not found: {graph_path}")
 
-    return load_instance_request_txt(request_path, graph_path)
-
-
-def load_instance_request_txt(
-    request_path: Path, graph_path: Path
-) -> Tuple[RsaInstance, Path]:
-    """Load RSA instance from request TXT + graph TXT and return (instance, graph_path)."""
-    graph_path = Path(graph_path).expanduser().resolve()
-    if not graph_path.exists():
-        raise FileNotFoundError(f"Graph file not found: {graph_path}")
-
     graph = read_graph_txt(graph_path)
     lines = read_data_lines(request_path)
 

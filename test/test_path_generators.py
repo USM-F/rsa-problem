@@ -347,7 +347,7 @@ class TestGetKPenalizedPaths(unittest.TestCase):
         # A broken penalty function that does nothing (weight remains 1.0)
         do_nothing_penalty = lambda w, p: w
 
-        # Ask for 3 paths. Max attempts should be k(3) * attemps_coeff(2) = 6.
+        # Ask for 3 paths. Max attempts should be k(3) * attempts_coeff(2) = 6.
         paths = pp.get_k_penalized_paths(
             edge_list=edges,
             source=0,
@@ -355,7 +355,7 @@ class TestGetKPenalizedPaths(unittest.TestCase):
             k=3,
             penalty_val=1.0,
             penalty_func=do_nothing_penalty,
-            attemps_coeff=2,
+            attempts_coeff=2,
         )
 
         # It should find the path once, then fail to find any new unique paths
