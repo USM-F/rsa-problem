@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Optional
 
 _MISSING = object()
@@ -97,3 +98,9 @@ def optional_int_or_none(
     if not isinstance(v, int):
         raise ValueError(f"Config key must be an int or None: {dotted}")
     return int(v)
+
+
+def resolve_from_base(base_dir: Path, rel_or_abs: str) -> Path:
+    """Resolve a path relative to base_dir if not absolute."""
+    p = Path(rel_or_abs).expanduser()
+    return p.resolve() if p.is_absolute() else (base_dir / p).resolve()

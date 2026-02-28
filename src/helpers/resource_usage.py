@@ -6,7 +6,11 @@ import sys
 import time
 from dataclasses import dataclass
 from typing import Any, Dict, Optional
-import resource
+
+try:
+    import resource
+except ImportError:
+    resource = None
 
 
 @dataclass(frozen=True)

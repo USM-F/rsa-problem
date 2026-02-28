@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 from experiments.solution_check import check_solution
-from src.helpers.instance_io import load_instance_request_txt
+from src.helpers.instance_io import load_instance
 from src.helpers.solution_io import write_solution_txt
 from src.path_generators import all_simple_paths
 from src.path_generators.paths_json import save_paths_json
@@ -25,7 +25,7 @@ class TestNodeLinkToPathLinkConsistencySmall(unittest.TestCase):
         graph_path = data_dir / "test_graph_small.txt"
         request_path = data_dir / "request_data" / "test_2_10.txt"
 
-        instance, _ = load_instance_request_txt(request_path, graph_path)
+        instance, _ = load_instance(request_path, graph_path)
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_dir = Path(tmp)
@@ -67,7 +67,7 @@ class TestNodeLinkToPathLinkConsistencySmall(unittest.TestCase):
         graph_path = data_dir / "test_graph_small.txt"
         request_path = data_dir / "request_data" / "test_2_10.txt"
 
-        instance, _ = load_instance_request_txt(request_path, graph_path)
+        instance, _ = load_instance(request_path, graph_path)
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_dir = Path(tmp)

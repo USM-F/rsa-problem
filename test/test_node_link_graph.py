@@ -7,7 +7,7 @@ from pathlib import Path
 import unittest
 
 from src.helpers.graph import read_graph_txt
-from src.helpers.instance_io import load_instance_request_txt
+from src.helpers.instance_io import load_instance
 
 logger = logging.getLogger("rsa-test")
 
@@ -62,9 +62,7 @@ class TestGraphParser(unittest.TestCase):
         graph_path = _test_graph_big_path()
         logger.info("Loading instance: request=%s graph=%s", request_path, graph_path)
 
-        instance, resolved_graph_path = load_instance_request_txt(
-            request_path, graph_path
-        )
+        instance, resolved_graph_path = load_instance(request_path, graph_path)
 
         self.assertEqual(resolved_graph_path.resolve(), graph_path.resolve())
         self.assertEqual(instance.spectrum_slots, 10)

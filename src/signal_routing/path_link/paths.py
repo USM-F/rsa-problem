@@ -15,7 +15,7 @@ from src.helpers.config_access import (
 )
 from src.helpers.graph import DirectedGraph
 from src.path_generators import all_simple_paths, shortest_paths
-from src.path_generators.all_simple_paths import Path as GenPath
+from src.path_generators.all_simple_paths import RoutePath
 from src.path_generators.paths_json import load_paths_json
 from src.signal_routing.instance import Demand, RsaInstance
 
@@ -84,7 +84,7 @@ def generate_candidate_paths(
 
 def _load_raw_paths_from_json(
     instance: RsaInstance, cfg: Any, *, max_paths: int, log: logging.Logger
-) -> List[List[GenPath]]:
+) -> List[List[RoutePath]]:
     """Load per-demand raw paths from JSON payload for generator='json'."""
     if int(max_paths) <= 0:
         raise ValueError(
@@ -104,7 +104,7 @@ def _load_raw_paths_from_json(
     payload = load_paths_json(p)
     log.info("Loaded paths JSON: %s demands=%d", p, len(payload))
 
-    out: List[List[GenPath]] = []
+    out: List[List[RoutePath]] = []
     for dem in instance.demands:
         out.append(_paths_for_demand_from_payload(payload, dem, max_paths=max_paths))
     return out
@@ -112,8 +112,8 @@ def _load_raw_paths_from_json(
 
 def _paths_for_demand_from_payload(
     payload: Dict[str, Any], demand: Demand, *, max_paths: int
-) -> List[GenPath]:
-    """Convert JSON payload entry into a list[GenPath] for one demand."""
+) -> List[RoutePath]:
+    """Convert JSON payload entry into a list[RoutePath] for one demand."""
     entry = payload.get(str(demand.demand_id))
     if not isinstance(entry, dict):
         raise ValueError(f"Paths JSON missing demand entry: {demand.demand_id}")
@@ -130,7 +130,7 @@ def _paths_for_demand_from_payload(
     if not isinstance(paths, list) or not paths:
         raise ValueError(f"Paths JSON has no paths for demand: {demand.demand_id}")
 
-    raw: List[GenPath] = []
+    raw: List[RoutePath] = []
     for i, rec in enumerate(paths[: int(max_paths)]):
         if not isinstance(rec, dict):
             raise TypeError(
@@ -158,7 +158,7 @@ def _paths_for_demand_from_payload(
                 f"Invalid nodes/arcs consistency in JSON: demand={demand.demand_id} idx={i}"
             )
 
-        raw.append(GenPath(nodes=nodes, arcs=arcs))
+        raw.append(RoutePath(nodes=nodes, arcs=arcs))
 
     return raw
 

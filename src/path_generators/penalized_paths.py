@@ -14,7 +14,7 @@ def get_k_penalized_paths(
     k: int,
     penalty_val: float,
     penalty_func: Callable[[float, float], float],
-    attemps_coeff: int = 10,
+    attempts_coeff: int = 10,
 ) -> List[List[int]]:
     """
     Core logic for finding k distinct paths with a generic penalty application.
@@ -29,7 +29,7 @@ def get_k_penalized_paths(
         return paths
 
     # Safeguard against infinite loops if the graph doesn't have k distinct paths
-    max_attempts = k * attemps_coeff
+    max_attempts = k * attempts_coeff
     attempts = 0
 
     while len(paths) < k and attempts < max_attempts:
@@ -59,7 +59,7 @@ def get_k_paths_additive_penalty(
     target: int,
     k: int,
     penalty: float = 1.0,
-    attemps_coeff: int = 10,
+    attempts_coeff: int = 10,
 ) -> List[List[int]]:
     """
     Find k distinct paths using an additive penalty (+1).
@@ -72,7 +72,7 @@ def get_k_paths_additive_penalty(
         k,
         penalty,
         penalty_func=operator.add,
-        attemps_coeff=attemps_coeff,
+        attempts_coeff=attempts_coeff,
     )
 
 
@@ -82,7 +82,7 @@ def get_k_paths_multiplicative_penalty(
     target: int,
     k: int,
     penalty_factor: float = 10.0,
-    attemps_coeff: int = 10,
+    attempts_coeff: int = 10,
 ) -> List[List[int]]:
     """
     Find k distinct paths using a multiplicative penalty (*10).
@@ -96,5 +96,5 @@ def get_k_paths_multiplicative_penalty(
         k,
         penalty_factor,
         penalty_func=operator.mul,
-        attemps_coeff=attemps_coeff,
+        attempts_coeff=attempts_coeff,
     )

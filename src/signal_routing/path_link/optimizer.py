@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 from ortools.math_opt.python import mathopt
 
@@ -28,10 +27,19 @@ from src.signal_routing.path_link.objectives import path_length_term, spectrum_s
 from src.signal_routing.path_link.paths import PathCandidate, generate_candidate_paths
 from src.signal_routing.path_link.variables import (
     PathLinkVariables,
-    add_left_slot_variables,
-    add_makespan_variable,
     add_pair_variables,
     add_path_choice_variables,
+)
+from src.signal_routing.solver_utils import (
+    add_left_slot_variables,
+    add_makespan_variable,
+    build_solve_params,
+    derive_spectrum_size,
+    empty_solution,
+    extract_solver_time_sec,
+    parse_solver_type,
+    validate_flag_consistency,
+    validate_instance,
 )
 
 logger = logging.getLogger("rsa")
@@ -42,11 +50,11 @@ def solve_path_link(
 ) -> Dict[str, Any]:
     """Build and solve the path-link RSA MILP and return a JSON-serializable solution."""
     log = logger or logging.getLogger("rsa")
-    _validate_instance(instance)
+    validate_instance(instance)
     _validate_cfg(cfg)
 
     flags = _read_model_flags(cfg)
-    _validate_flag_consistency(flags)
+    validate_flag_consistency(flags)
 
     demand_paths = generate_candidate_paths(instance, cfg, log=log)
     idx = build_index(instance, demand_paths)
@@ -89,9 +97,9 @@ def solve_path_link(
     )
 
     solver_type_str = required_str(cfg, "solver.type")
-    solver_type = _parse_solver_type(solver_type_str)
+    solver_type = parse_solver_type(solver_type_str)
     show_solver_output = required_bool(cfg, "solver.enable_output")
-    params = _build_solve_params(cfg, emit_solver_output=True)
+    params = build_solve_params(cfg, emit_solver_output=True)
     capture_level = logging.INFO if show_solver_output else logging.DEBUG
 
     log.info(
@@ -122,7 +130,7 @@ def solve_path_link(
         {
             "formulation": "path_link",
             "solver_type": solver_type_str.strip(),
-            "solver_time_sec": _extract_solver_time_sec(result),
+            "solver_time_sec": extract_solver_time_sec(result),
             **(mon.usage.as_dict() if mon.usage is not None else {}),
         }
     )
@@ -136,34 +144,6 @@ def solve_path_link(
         float(solution.get("solve_wall_time_sec") or 0.0),
     )
     return solution
-
-
-def _extract_solver_time_sec(result: mathopt.SolveResult) -> Optional[float]:
-    """Extract backend-reported solve time when available."""
-    stats = getattr(result, "solve_stats", None)
-    if stats is None:
-        return None
-    t = getattr(stats, "solve_time", None)
-    if t is None:
-        return None
-    try:
-        if hasattr(t, "total_seconds"):
-            return float(t.total_seconds())
-        return float(t)
-    except Exception:
-        return None
-
-
-def _validate_instance(instance: RsaInstance) -> None:
-    """Fail fast on invalid instance."""
-    if instance.spectrum_slots <= 0:
-        raise ValueError("spectrum_slots must be positive.")
-    if not instance.demands:
-        raise ValueError("demands must be non-empty.")
-    if instance.graph.num_nodes <= 0:
-        raise ValueError("graph must have positive num_nodes.")
-    if not instance.graph.arcs:
-        raise ValueError("graph must have at least one arc.")
 
 
 def _validate_cfg(cfg: Any) -> None:
@@ -192,16 +172,6 @@ def _read_model_flags(cfg: Any) -> Dict[str, bool]:
     return {k: required_bool(cfg, f"model.{k}") for k in keys}
 
 
-def _validate_flag_consistency(flags: Dict[str, bool]) -> None:
-    """Validate objective/constraint consistency."""
-    if flags["add_spectrum_size_of"] and not flags["add_makespan_constraints"]:
-        raise ValueError(
-            "Invalid config: model.add_spectrum_size_of=true requires model.add_makespan_constraints=true."
-        )
-    if not flags["add_spectrum_size_of"] and not flags["add_path_length_of"]:
-        raise ValueError("At least one objective term must be enabled.")
-
-
 def _set_objective(
     model: mathopt.Model,
     instance: RsaInstance,
@@ -223,38 +193,6 @@ def _set_objective(
         model.minimize(spectrum_size_term(var))
         return
     model.minimize(path_length_term(var, idx))
-
-
-def _parse_solver_type(name: str) -> mathopt.SolverType:
-    """Parse solver type from string."""
-    normalized = name.strip().upper()
-    try:
-        return getattr(mathopt.SolverType, normalized)
-    except AttributeError as exc:
-        raise ValueError(f"Unknown solver.type: {name!r}") from exc
-
-
-def _build_solve_params(
-    cfg: Any, *, emit_solver_output: bool
-) -> mathopt.SolveParameters:
-    """Build MathOpt SolveParameters from cfg.solver."""
-    time_limit_sec = required_float(cfg, "solver.time_limit_sec")
-    threads = required_int(cfg, "solver.threads")
-    rel_gap = required_float(cfg, "solver.relative_gap")
-    random_seed = required_int(cfg, "solver.random_seed")
-
-    params = mathopt.SolveParameters(enable_output=emit_solver_output)
-
-    if time_limit_sec > 0.0:
-        params.time_limit = timedelta(seconds=float(time_limit_sec))
-    if threads > 0:
-        params.threads = int(threads)
-    if rel_gap >= 0.0:
-        params.relative_gap_tolerance = float(rel_gap)
-    if random_seed >= 0:
-        params.random_seed = int(random_seed)
-
-    return params
 
 
 def _build_solution(
@@ -279,16 +217,16 @@ def _build_solution(
         values = result.variable_values()
     except ValueError:
         logger.info("No primal solution available (termination: %s).", reason)
-        return _empty_solution(reason, obj_raw)
+        return empty_solution(reason, obj_raw)
 
     if not values:
-        return _empty_solution(reason, obj_raw)
+        return empty_solution(reason, obj_raw)
 
     demands_out = [
         _build_demand_solution(instance, idx.demand_paths[d], d, var, values)
         for d in range(len(instance.demands))
     ]
-    spectrum_size = _derive_spectrum_size(instance, demands_out)
+    spectrum_size = derive_spectrum_size(instance, demands_out)
 
     primary_obj = float(spectrum_size) if has_primary_c else obj_raw
     return {
@@ -297,31 +235,6 @@ def _build_solution(
         "objective_raw_value": obj_raw,
         "spectrum_size": spectrum_size,
         "demands": demands_out,
-    }
-
-
-def _derive_spectrum_size(
-    instance: RsaInstance, demands_out: List[Dict[str, Any]]
-) -> int:
-    """Compute max(l_d + w_d) from extracted solution values."""
-    if not demands_out:
-        return 0
-    max_end = 0
-    for d in demands_out:
-        l = int(d.get("left_slot", 0))
-        w = int(d.get("width", 0))
-        max_end = max(max_end, l + w)
-    return min(max_end, int(instance.spectrum_slots))
-
-
-def _empty_solution(reason: str, obj_raw: Optional[float]) -> Dict[str, Any]:
-    """Return an empty solution dict for infeasible/no-solution cases."""
-    return {
-        "termination_reason": reason,
-        "objective_value": None,
-        "objective_raw_value": obj_raw,
-        "spectrum_size": None,
-        "demands": [],
     }
 
 
