@@ -13,6 +13,7 @@ def write_solution_txt(solution: Dict[str, Any], path: Path) -> None:
     lines: List[str] = [
         f"formulation: {solution.get('formulation')}",
         f"solver_type: {solution.get('solver_type')}",
+        f"solution_method: {solution.get('solution_method')}",
         f"termination_reason: {solution.get('termination_reason')}",
         f"objective_value: {solution.get('objective_value')}",
         f"objective_raw_value: {solution.get('objective_raw_value')}",
