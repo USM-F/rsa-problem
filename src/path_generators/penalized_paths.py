@@ -2,9 +2,21 @@
 Generate k paths with edge-overlap penalties to encourage distinct routes.
 """
 
+import logging
 import operator
-from typing import List, Tuple, Dict, Callable
-from .utils import build_adj, get_shortest_path_dijkstra
+from typing import Callable, Dict, List, Optional, Tuple
+
+from src.helpers.graph import DirectedGraph
+
+from .all_simple_paths import RoutePath
+from .utils import (
+    build_adj,
+    get_shortest_path_dijkstra,
+    nodes_to_arcs,
+    validate_endpoints,
+)
+
+logger = logging.getLogger("rsa")
 
 
 def get_k_penalized_paths(
@@ -98,3 +110,40 @@ def get_k_paths_multiplicative_penalty(
         penalty_func=operator.mul,
         attempts_coeff=attempts_coeff,
     )
+
+
+def generate_penalized_paths(
+    graph: DirectedGraph,
+    source: int,
+    target: int,
+    *,
+    max_paths: int,
+    penalty_mode: str = "additive",
+    log: Optional[logging.Logger] = None,
+) -> List[RoutePath]:
+    """Generate up to max_paths penalized paths and return them as RoutePath objects."""
+    lg = log or logger
+    validate_endpoints(graph, source, target)
+    if int(max_paths) <= 0:
+        return []
+
+    edges = [(a.tail, a.head) for a in graph.arcs]
+    if penalty_mode == "multiplicative":
+        nodes_paths = get_k_paths_multiplicative_penalty(
+            edges, int(source), int(target), int(max_paths)
+        )
+    else:
+        nodes_paths = get_k_paths_additive_penalty(
+            edges, int(source), int(target), int(max_paths)
+        )
+
+    out = [RoutePath(nodes=tuple(p), arcs=nodes_to_arcs(p)) for p in nodes_paths]
+    lg.info(
+        "Generated penalized paths: %d (source=%d target=%d max_paths=%d mode=%s)",
+        len(out),
+        int(source),
+        int(target),
+        int(max_paths),
+        penalty_mode,
+    )
+    return out

@@ -292,7 +292,12 @@ def _add_path_link_model_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--path-generator",
         dest="path_generator",
-        choices=["shortest", "all_simple"],
+        choices=[
+            "shortest",
+            "all_simple",
+            "penalized_additive",
+            "penalized_multiplicative",
+        ],
         default=None,
         help="Override model.path_link.generator.",
     )
