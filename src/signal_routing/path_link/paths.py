@@ -14,7 +14,7 @@ from src.helpers.config_access import (
     optional_str,
 )
 from src.helpers.graph import DirectedGraph
-from src.path_generators import all_simple_paths, shortest_paths
+from src.path_generators import all_simple_paths, penalized_paths, shortest_paths
 from src.path_generators.all_simple_paths import RoutePath
 from src.path_generators.paths_json import load_paths_json
 from src.signal_routing.instance import Demand, RsaInstance
@@ -196,6 +196,16 @@ def _generate_for_demand(
             target,
             max_paths=int(max_paths),
             max_hops=max_hops,
+            log=log,
+        )
+    if generator in ("penalized_additive", "penalized_multiplicative"):
+        mode = generator.split("_", 1)[1]
+        return penalized_paths.generate_penalized_paths(
+            graph,
+            source,
+            target,
+            max_paths=int(max_paths),
+            penalty_mode=mode,
             log=log,
         )
     raise ValueError(f"Unknown model.path_link.generator: {generator!r}.")
