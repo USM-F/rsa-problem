@@ -355,9 +355,9 @@ The node-link model operates directly on network arcs. No candidate path enumera
 | Variable | Type | Description |
 |---|---|---|
 | `y[d, e]` | binary | Demand `d` uses arc `e` |
-| `l[d]` | continuous `[0, S]` | Left spectrum slot for demand `d` |
+| `l[d]` | integer `[0, S]` | Left spectrum slot for demand `d` |
 | `o[d1, d2]` | binary | Demand `d1` is ordered before `d2` in spectrum |
-| `c` | continuous | Spectrum envelope (objective) |
+| `c` | integer | Spectrum envelope (objective) |
 
 **Constraints:**
 
