@@ -393,10 +393,10 @@ The path-link model pre-generates a candidate set of paths for each demand and c
 | Variable | Type | Description |
 |---|---|---|
 | `x[d, p]` | binary | Demand `d` uses path `p` |
-| `l[d]` | continuous | Left spectrum slot for demand `d` |
+| `l[d]` | integer | Left spectrum slot for demand `d` |
 | `s[d1, d2]` | binary | Demands `d1` and `d2` share at least one arc |
 | `o[d1, d2]` | binary | Ordering for conflicting pairs |
-| `c` | continuous | Spectrum envelope (objective) |
+| `c` | integer | Spectrum envelope (objective) |
 
 **Constraints:**
 
