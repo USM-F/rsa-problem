@@ -14,6 +14,8 @@ from .utils import build_adj, get_shortest_path_bfs, nodes_to_arcs, validate_end
 
 logger = logging.getLogger("rsa")
 
+logger = logging.getLogger("rsa")
+
 
 def get_k_shortest_paths(
     edge_list: list, source: int, target: int, k: int
