@@ -84,12 +84,16 @@ _ALL_GENERATORS = [
     "penalized_multiplicative",
 ]
 
+# Tuned for the current 150-instance inventory
+# ({10: 40, 20: 40, 40: 40, 80: 15, 150: 15}) so that a full
+# 5-generator sequential run has a worst-case budget of ~36.7 hours
+# while shifting more time budget to the hard 80/150-demand cases.
 _DEFAULT_TIME_LIMITS: Dict[int, float] = {
-    10: 120.0,
-    20: 300.0,
-    40: 600.0,
-    80: 1200.0,
-    150: 1200.0,
+    10: 30.0,
+    20: 60.0,
+    40: 120.0,
+    80: 600.0,
+    150: 600.0,
 }
 
 
@@ -343,6 +347,12 @@ _CSV_COLUMNS = [
     "total_distinct_arcs_used",
     "arcs_reused_by_multiple_demands",
     "max_arc_reuse",
+    "num_candidate_paths",
+    "num_conflict_pairs",
+    "num_share_activation_rows",
+    "num_share_upper_bound_rows",
+    "num_non_overlap_rows",
+    "greedy_upper_bound",
 ]
 
 
@@ -650,6 +660,12 @@ def _run_generator(
             "total_distinct_arcs_used": None,
             "arcs_reused_by_multiple_demands": None,
             "max_arc_reuse": None,
+            "num_candidate_paths": None,
+            "num_conflict_pairs": None,
+            "num_share_activation_rows": None,
+            "num_share_upper_bound_rows": None,
+            "num_non_overlap_rows": None,
+            "greedy_upper_bound": None,
         }
 
         solution: Dict[str, Any] = {}
@@ -679,6 +695,15 @@ def _run_generator(
             result["objective_raw_value"] = solution.get("objective_raw_value")
             result["max_rss_mb"] = solution.get("max_rss_mb")
             result["max_rss_delta_mb"] = solution.get("max_rss_delta_mb")
+            for key in [
+                "num_candidate_paths",
+                "num_conflict_pairs",
+                "num_share_activation_rows",
+                "num_share_upper_bound_rows",
+                "num_non_overlap_rows",
+                "greedy_upper_bound",
+            ]:
+                result[key] = solution.get(key)
 
             if reason in _SUCCESS_REASONS:
                 result["spectrum_size"] = solution.get("spectrum_size")

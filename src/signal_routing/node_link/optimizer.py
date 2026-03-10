@@ -86,7 +86,7 @@ def solve_node_link(
     solver_type = parse_solver_type(solver_type_str)
 
     show_solver_output = required_bool(cfg, "solver.enable_output")
-    params = build_solve_params(cfg, emit_solver_output=True)
+    params = build_solve_params(cfg, emit_solver_output=show_solver_output)
     capture_level = logging.INFO if show_solver_output else logging.DEBUG
 
     if not flags["add_path_length_of"] and not flags["add_degree_constraints"]:
@@ -104,7 +104,7 @@ def solve_node_link(
     with ResourceMonitor() as mon:
         with capture_solver_output(
             log,
-            enabled=True,
+            enabled=show_solver_output,
             level=capture_level,
             prefix="solver | ",
         ):

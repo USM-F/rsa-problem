@@ -23,6 +23,7 @@ from src.signal_routing.path_link.constraints import (
     add_share_activation_and_non_overlap,
     build_index,
 )
+from src.signal_routing.path_link.heuristics import build_greedy_incumbent
 from src.signal_routing.path_link.objectives import path_length_term, spectrum_size_term
 from src.signal_routing.path_link.paths import PathCandidate, generate_candidate_paths
 from src.signal_routing.path_link.variables import (
@@ -58,6 +59,7 @@ def solve_path_link(
 
     demand_paths = generate_candidate_paths(instance, cfg, log=log)
     idx = build_index(instance, demand_paths)
+    greedy_incumbent = build_greedy_incumbent(instance, demand_paths, log=log)
 
     model = mathopt.Model(name="rsa_path_link")
     log.info(
@@ -69,11 +71,25 @@ def solve_path_link(
         instance.spectrum_slots,
         len(idx.conflict_pairs),
     )
+    log.info(
+        "Conflict rows: share_lb=%d share_ub=%d non_overlap=%d greedy_ub=%s",
+        idx.num_share_activation_rows,
+        idx.num_share_upper_bound_rows,
+        idx.num_non_overlap_rows,
+        (
+            str(greedy_incumbent.spectrum_size)
+            if greedy_incumbent is not None
+            else "N/A"
+        ),
+    )
 
     num_paths = {d: len(ps) for d, ps in enumerate(demand_paths)}
     x = add_path_choice_variables(model, len(instance.demands), num_paths)
     l = add_left_slot_variables(model, instance)
     c = add_makespan_variable(model, instance)
+    greedy_upper_bound = _apply_greedy_upper_bound(
+        instance, l, c, greedy_incumbent, logger=log
+    )
 
     s, o = ({}, {})
     if flags["add_spectrum_non_overlap_constraints"] and idx.conflict_pairs:
@@ -99,7 +115,7 @@ def solve_path_link(
     solver_type_str = required_str(cfg, "solver.type")
     solver_type = parse_solver_type(solver_type_str)
     show_solver_output = required_bool(cfg, "solver.enable_output")
-    params = build_solve_params(cfg, emit_solver_output=True)
+    params = build_solve_params(cfg, emit_solver_output=show_solver_output)
     capture_level = logging.INFO if show_solver_output else logging.DEBUG
 
     log.info(
@@ -112,7 +128,7 @@ def solve_path_link(
     with ResourceMonitor() as mon:
         with capture_solver_output(
             log,
-            enabled=True,
+            enabled=show_solver_output,
             level=capture_level,
             prefix="solver | ",
         ):
@@ -131,6 +147,12 @@ def solve_path_link(
             "formulation": "path_link",
             "solver_type": solver_type_str.strip(),
             "solver_time_sec": extract_solver_time_sec(result),
+            "num_candidate_paths": sum(len(ps) for ps in demand_paths),
+            "num_conflict_pairs": len(idx.conflict_pairs),
+            "num_share_activation_rows": idx.num_share_activation_rows,
+            "num_share_upper_bound_rows": idx.num_share_upper_bound_rows,
+            "num_non_overlap_rows": idx.num_non_overlap_rows,
+            "greedy_upper_bound": greedy_upper_bound,
             **(mon.usage.as_dict() if mon.usage is not None else {}),
         }
     )
@@ -278,3 +300,27 @@ def _choose_path_index(
             best_v = v
             best_p = p
     return int(best_p)
+
+
+def _apply_greedy_upper_bound(
+    instance: RsaInstance,
+    l: Dict[int, mathopt.Variable],
+    c: mathopt.Variable,
+    greedy_incumbent: Optional[Any],
+    *,
+    logger: logging.Logger,
+) -> Optional[int]:
+    """Tighten c and l upper bounds from a feasible greedy incumbent."""
+    if greedy_incumbent is None:
+        logger.info("Greedy upper bound not applied.")
+        return None
+
+    upper_bound = int(greedy_incumbent.spectrum_size)
+    c.upper_bound = min(float(c.upper_bound), float(upper_bound))
+    for d, demand in enumerate(instance.demands):
+        l[d].upper_bound = min(
+            float(l[d].upper_bound), float(upper_bound - demand.width)
+        )
+
+    logger.info("Greedy upper bound applied: c<=%d", upper_bound)
+    return upper_bound
