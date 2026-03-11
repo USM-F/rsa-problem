@@ -33,6 +33,8 @@ Usage:
     --sizes LIST            Comma-separated demand sizes (default: 10,20,40,80,150)
     --time-limits JSON      JSON dict mapping demand-count -> seconds
     --max-paths N           Number of candidate paths per demand (default: 8)
+    --threads N             Solver worker threads; 0 means all available
+    --cpu-fraction F        Approximate fraction of logical CPU threads to use
     --generators LIST       Comma-separated generator names to run
                             (default: shortest,shortest_disjoint,all_simple,penalized_additive,penalized_multiplicative)
     --skip-solved           Skip instances whose result.json already exists
@@ -46,6 +48,7 @@ import argparse
 import csv
 import json
 import logging
+import os
 import sys
 import time
 import traceback
@@ -136,6 +139,7 @@ def _make_path_link_cfg(
     solver_type: str = "CP_SAT",
     generator: str = "shortest",
     max_paths: int = 8,
+    solver_threads: int = 0,
     disjoint: bool = False,
     use_path_length: bool = True,
 ):
@@ -151,7 +155,7 @@ def _make_path_link_cfg(
 
     Cfg.solver.type = solver_type
     Cfg.solver.time_limit_sec = time_limit
-    Cfg.solver.threads = 0
+    Cfg.solver.threads = solver_threads
     Cfg.solver.relative_gap = 0.0
     Cfg.solver.random_seed = 42
     Cfg.solver.enable_output = False
@@ -166,6 +170,28 @@ def _make_path_link_cfg(
     Cfg.model.path_link.disjoint = disjoint
 
     return Cfg
+
+
+def _resolve_solver_threads(
+    *, explicit_threads: Optional[int], cpu_fraction: Optional[float]
+) -> int:
+    """Resolve CLI thread settings to a solver thread count."""
+    if explicit_threads is not None:
+        if explicit_threads < 0:
+            raise ValueError("--threads must be >= 0.")
+        return explicit_threads
+
+    if cpu_fraction is None:
+        return 0
+
+    if not (0.0 < cpu_fraction <= 1.0):
+        raise ValueError("--cpu-fraction must be in the interval (0, 1].")
+
+    if cpu_fraction == 1.0:
+        return 0
+
+    cpu_total = os.cpu_count() or 1
+    return max(1, int(cpu_total * cpu_fraction))
 
 
 # ---------------------------------------------------------------------------
@@ -582,6 +608,7 @@ def _run_generator(
     time_limits: Dict[int, float],
     max_paths: int,
     solver_type: str,
+    solver_threads: int,
     add_path_length: bool,
     skip_solved: bool,
     logger: logging.Logger,
@@ -677,6 +704,7 @@ def _run_generator(
                 solver_type=solver_type,
                 generator=gen_key,
                 max_paths=max_paths,
+                solver_threads=solver_threads,
                 disjoint=disjoint,
                 use_path_length=add_path_length,
             )
@@ -799,6 +827,19 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         default=8,
         help="Number of candidate paths per demand (default: 8).",
     )
+    thread_group = p.add_mutually_exclusive_group()
+    thread_group.add_argument(
+        "--threads",
+        type=int,
+        default=None,
+        help="Solver worker threads. 0 means all available threads.",
+    )
+    thread_group.add_argument(
+        "--cpu-fraction",
+        type=float,
+        default=None,
+        help="Approximate fraction of logical CPU threads to use, in (0, 1].",
+    )
     p.add_argument(
         "--generators",
         type=str,
@@ -865,6 +906,13 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     add_path_length = args.add_path_length
     max_paths = args.max_paths
+    try:
+        solver_threads = _resolve_solver_threads(
+            explicit_threads=args.threads, cpu_fraction=args.cpu_fraction
+        )
+    except ValueError as exc:
+        log.error(str(exc))
+        return 2
 
     # Parse generators
     generators = [g.strip() for g in args.generators.split(",") if g.strip()]
@@ -892,6 +940,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         "sizes": sizes,
         "time_limits": {str(k): v for k, v in sorted(time_limits.items())},
         "solver_type": args.solver_type,
+        "solver_threads": solver_threads,
+        "solver_cpu_fraction": args.cpu_fraction,
         "add_path_length_of": add_path_length,
         "max_paths": max_paths,
         "generators": generators,
@@ -910,6 +960,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     log.info("Sizes: %s", sizes)
     log.info("Time limits: %s", time_limits)
     log.info("Solver: %s", args.solver_type)
+    if solver_threads > 0:
+        log.info("Solver threads: %d", solver_threads)
+    else:
+        log.info("Solver threads: all available")
     log.info("Path length in objective: %s", add_path_length)
     log.info("Max paths per demand: %d", max_paths)
     log.info("Generators: %s", generators)
@@ -949,6 +1003,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             time_limits=time_limits,
             max_paths=max_paths,
             solver_type=args.solver_type,
+            solver_threads=solver_threads,
             add_path_length=add_path_length,
             skip_solved=args.skip_solved,
             logger=log,
