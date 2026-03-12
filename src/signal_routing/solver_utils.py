@@ -121,9 +121,7 @@ def add_left_slot_variables(
         ub = instance.spectrum_slots - demand.width
         if ub < 0:
             raise ValueError(f"Demand {demand.demand_id} width exceeds spectrum_slots.")
-        left_slot[d] = model.add_integer_variable(
-            lb=0.0, ub=float(ub), name=f"l_d{d}"
-        )
+        left_slot[d] = model.add_integer_variable(lb=0.0, ub=float(ub), name=f"l_d{d}")
     logger.debug("Left-slot variables added: %d", len(left_slot))
     return left_slot
 

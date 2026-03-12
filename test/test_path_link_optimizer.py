@@ -266,9 +266,7 @@ def _build_graph(num_nodes, arc_pairs):
 
 def _candidate(instance: RsaInstance, nodes):
     """Create a PathCandidate from a node sequence."""
-    arc_to_idx = {
-        (arc.tail, arc.head): e for e, arc in enumerate(instance.graph.arcs)
-    }
+    arc_to_idx = {(arc.tail, arc.head): e for e, arc in enumerate(instance.graph.arcs)}
     arcs = tuple(zip(nodes[:-1], nodes[1:]))
     return PathCandidate(
         nodes=tuple(nodes),

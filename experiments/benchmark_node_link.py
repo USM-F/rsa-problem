@@ -766,9 +766,11 @@ def main(argv: Optional[List[str]] = None) -> int:
             gs["feasible"],
             gs["failed"],
             gs.get("mean_spectrum_size", "N/A"),
-            f"{gs['mean_wall_time_sec']:.1f}s"
-            if gs.get("mean_wall_time_sec")
-            else "N/A",
+            (
+                f"{gs['mean_wall_time_sec']:.1f}s"
+                if gs.get("mean_wall_time_sec")
+                else "N/A"
+            ),
         )
 
     log.info("")

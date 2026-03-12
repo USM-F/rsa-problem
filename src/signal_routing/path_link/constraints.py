@@ -133,9 +133,7 @@ def add_share_upper_bounds(
             rhs = 1.0 - var.x[(d1, p)]
             if qs:
                 rhs += sum(var.x[(d2, q)] for q in qs)
-            model.add_linear_constraint(
-                s <= rhs, name=f"share_ub_d{d1}_p{p}_d{d2}"
-            )
+            model.add_linear_constraint(s <= rhs, name=f"share_ub_d{d1}_p{p}_d{d2}")
             count += 1
     return count
 
@@ -246,9 +244,7 @@ def _build_conflicting_paths_by_pair(
     return out
 
 
-def _count_share_activation_rows(
-    demands_by_arc: Dict[int, Tuple[int, ...]]
-) -> int:
+def _count_share_activation_rows(demands_by_arc: Dict[int, Tuple[int, ...]]) -> int:
     """Count lower-bound share rows implied by the arc-demand index."""
     count = 0
     for demands in demands_by_arc.values():

@@ -531,7 +531,9 @@ def _load_baseline(baseline_dir: Path, logger: logging.Logger) -> Dict[str, Dict
                 except Exception:
                     pass
 
-    logger.info("Loaded %d baseline (node-link) results from %s", len(baseline), baseline_dir)
+    logger.info(
+        "Loaded %d baseline (node-link) results from %s", len(baseline), baseline_dir
+    )
     return baseline
 
 
@@ -783,7 +785,12 @@ def _run_generator(
             logger.debug(traceback.format_exc())
 
         _save_instance_result(
-            output_dir, generator_name, graph_name, inst_name, result, solution,
+            output_dir,
+            generator_name,
+            graph_name,
+            inst_name,
+            result,
+            solution,
             logger=logger,
         )
         results.append(result)
@@ -929,7 +936,9 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     # Load baseline
     baseline_dir = (
-        Path(args.baseline_dir).resolve() if args.baseline_dir else _DEFAULT_BASELINE_DIR
+        Path(args.baseline_dir).resolve()
+        if args.baseline_dir
+        else _DEFAULT_BASELINE_DIR
     )
     baseline = _load_baseline(baseline_dir, log)
 
@@ -991,9 +1000,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     for gen_idx, gen_name in enumerate(generators, 1):
         log.info("")
         log.info("-" * 70)
-        log.info(
-            "GENERATOR [%d/%d]: %s", gen_idx, len(generators), gen_name
-        )
+        log.info("GENERATOR [%d/%d]: %s", gen_idx, len(generators), gen_name)
         log.info("-" * 70)
 
         gen_results = _run_generator(
@@ -1052,7 +1059,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             1 for r in gen_results if r["status"] not in ("optimal", "feasible")
         )
         ok = [r for r in gen_results if r["status"] in ("optimal", "feasible")]
-        spectrums = [r["spectrum_size"] for r in ok if r.get("spectrum_size") is not None]
+        spectrums = [
+            r["spectrum_size"] for r in ok if r.get("spectrum_size") is not None
+        ]
         mean_spec = round(sum(spectrums) / len(spectrums), 2) if spectrums else None
         wall_times = [
             r["solve_wall_time_sec"]

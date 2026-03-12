@@ -57,7 +57,12 @@ def build_greedy_incumbent(
             if slot is None:
                 continue
 
-            candidate = (max(current_makespan, slot + demand.width), slot, len(path.arc_idx), p_idx)
+            candidate = (
+                max(current_makespan, slot + demand.width),
+                slot,
+                len(path.arc_idx),
+                p_idx,
+            )
             if best is None or candidate < best:
                 best = candidate
 

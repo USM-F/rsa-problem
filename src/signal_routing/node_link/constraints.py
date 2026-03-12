@@ -71,15 +71,12 @@ def add_non_overlap(
                 od = o[(d1, d2)]
 
                 model.add_linear_constraint(
-                    left_slot[d1]
-                    + w1
+                    left_slot[d1] + w1
                     <= left_slot[d2] + f * (1.0 - od) + f * (2.0 - y1 - y2),
                     name=f"noov_fwd_d{d1}_d{d2}_e{e}",
                 )
                 model.add_linear_constraint(
-                    left_slot[d2]
-                    + w2
-                    <= left_slot[d1] + f * od + f * (2.0 - y1 - y2),
+                    left_slot[d2] + w2 <= left_slot[d1] + f * od + f * (2.0 - y1 - y2),
                     name=f"noov_bwd_d{d1}_d{d2}_e{e}",
                 )
                 count += 2
