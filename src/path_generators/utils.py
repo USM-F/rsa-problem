@@ -3,7 +3,7 @@ Helper functions for path generators
 """
 
 from typing import List, Tuple, Dict, Optional, Sequence, Set
-from collections import defaultdict
+from collections import defaultdict, deque
 import heapq
 
 from src.helpers.graph import DirectedGraph
@@ -35,39 +35,39 @@ def get_shortest_path_bfs(
         banned_out: {node: set of banned ends for edges starting at the node}
         banned_nodes: set of banned nodes
     """
-    path = None
-
     if source == target:
         return [source]
 
     banned_out = banned_out or {}
     banned_nodes = banned_nodes or set()
-    if not source in banned_nodes and target not in banned_nodes:
-        q = [source]
-        parent = {source: -1}
+    if source in banned_nodes or target in banned_nodes:
+        return None
 
-        while q:
-            u = q.pop(0)
-            ban_u = banned_out.get(u)
-            for v in adj.get(u, []):
-                if ban_u is not None and v in ban_u:
-                    continue
-                if v in banned_nodes:
-                    continue
-                if v in parent:
-                    continue
-                parent[v] = u
-                if v == target:
-                    path = [target]
-                    cur = target
-                    while parent[cur] != -1:
-                        cur = parent[cur]
-                        path.append(cur)
-                    path.reverse()
-                    return path
-                q.append(v)
+    q = deque([source])
+    parent = {source: -1}
 
-    return path
+    while q:
+        u = q.popleft()
+        ban_u = banned_out.get(u)
+        for v in adj.get(u, []):
+            if ban_u is not None and v in ban_u:
+                continue
+            if v in banned_nodes:
+                continue
+            if v in parent:
+                continue
+            parent[v] = u
+            if v == target:
+                path = [target]
+                cur = target
+                while parent[cur] != -1:
+                    cur = parent[cur]
+                    path.append(cur)
+                path.reverse()
+                return path
+            q.append(v)
+
+    return None
 
 
 def get_shortest_path_dijkstra(

@@ -193,7 +193,6 @@ class TestKShortestDisjointPaths(unittest.TestCase):
     def test_k_shortest_disjoint_paths_edge_disjoint_and_valid(self):
         # Two edge-disjoint shortest paths from 0 to 4:
         # 0->1->4 and 0->2->4
-        n = 5
         edges = [(0, 1), (1, 4), (0, 2), (2, 4), (1, 2), (2, 1)]
         paths = sp.get_k_shortest_disjoint_paths(edges, 0, 4, 3)
 
@@ -306,7 +305,8 @@ class TestGetKPenalizedPaths(unittest.TestCase):
         edges = [(0, 1), (1, 2), (0, 3), (3, 2)]
 
         # Custom penalty: square the penalty value and add to weight
-        custom_penalty = lambda w, p: w + (p**2)
+        def custom_penalty(w, p):
+            return w + (p**2)
 
         paths = pp.get_k_penalized_paths(
             edge_list=edges,
@@ -325,7 +325,8 @@ class TestGetKPenalizedPaths(unittest.TestCase):
         edges = [(0, 1), (1, 2), (0, 3), (3, 4), (4, 2)]
 
         # Penalty function that completely replaces weight with the penalty value
-        replace_penalty = lambda w, p: p
+        def replace_penalty(w, p):
+            return p
 
         paths = pp.get_k_penalized_paths(
             edge_list=edges,
@@ -345,7 +346,8 @@ class TestGetKPenalizedPaths(unittest.TestCase):
         edges = [(0, 1), (1, 2)]
 
         # A broken penalty function that does nothing (weight remains 1.0)
-        do_nothing_penalty = lambda w, p: w
+        def do_nothing_penalty(w, p):
+            return w
 
         # Ask for 3 paths. Max attempts should be k(3) * attempts_coeff(2) = 6.
         paths = pp.get_k_penalized_paths(

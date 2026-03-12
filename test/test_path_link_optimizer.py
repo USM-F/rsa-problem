@@ -177,10 +177,10 @@ class TestPathLinkOptimizer(unittest.TestCase):
 
         model = mathopt.Model(name="share_upper_bound_test")
         x = add_path_choice_variables(model, len(instance.demands), {0: 2, 1: 2})
-        l = add_left_slot_variables(model, instance)
+        left_slot = add_left_slot_variables(model, instance)
         c = add_makespan_variable(model, instance)
         s, o = add_pair_variables(model, idx.conflict_pairs)
-        var = PathLinkVariables(x=x, l=l, s=s, o=o, c=c)
+        var = PathLinkVariables(x=x, left_slot=left_slot, s=s, o=o, c=c)
 
         add_exactly_one_path(model, instance, var, idx)
         add_share_upper_bounds(model, var, idx)

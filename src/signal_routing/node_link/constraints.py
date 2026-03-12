@@ -42,7 +42,7 @@ def add_makespan(
     """Add c >= l[d] + w[d] constraints."""
     for d, demand in enumerate(instance.demands):
         model.add_linear_constraint(
-            var.l[d] + float(demand.width) <= var.c,
+            var.left_slot[d] + float(demand.width) <= var.c,
             name=f"makespan_d{d}",
         )
     logger.debug("Makespan constraints added: %d", len(instance.demands))
@@ -56,7 +56,7 @@ def add_non_overlap(
     num_e = len(instance.graph.arcs)
     f = float(instance.spectrum_slots)
     y = var.y
-    l = var.l
+    left_slot = var.left_slot
     o = var.o
     widths = [float(d.width) for d in instance.demands]
     count = 0
@@ -71,11 +71,15 @@ def add_non_overlap(
                 od = o[(d1, d2)]
 
                 model.add_linear_constraint(
-                    l[d1] + w1 <= l[d2] + f * (1.0 - od) + f * (2.0 - y1 - y2),
+                    left_slot[d1]
+                    + w1
+                    <= left_slot[d2] + f * (1.0 - od) + f * (2.0 - y1 - y2),
                     name=f"noov_fwd_d{d1}_d{d2}_e{e}",
                 )
                 model.add_linear_constraint(
-                    l[d2] + w2 <= l[d1] + f * od + f * (2.0 - y1 - y2),
+                    left_slot[d2]
+                    + w2
+                    <= left_slot[d1] + f * od + f * (2.0 - y1 - y2),
                     name=f"noov_bwd_d{d1}_d{d2}_e{e}",
                 )
                 count += 2

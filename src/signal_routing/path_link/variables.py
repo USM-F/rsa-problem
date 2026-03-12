@@ -16,7 +16,7 @@ class PathLinkVariables:
     """Container for path-link MILP variables."""
 
     x: Dict[Tuple[int, int], mathopt.Variable]
-    l: Dict[int, mathopt.Variable]
+    left_slot: Dict[int, mathopt.Variable]
     s: Dict[Tuple[int, int], mathopt.Variable]
     o: Dict[Tuple[int, int], mathopt.Variable]
     c: mathopt.Variable

@@ -90,7 +90,7 @@ def add_makespan(
     """Add c >= l[d] + w[d] constraints."""
     for d, demand in enumerate(instance.demands):
         model.add_linear_constraint(
-            var.l[d] + float(demand.width) <= var.c,
+            var.left_slot[d] + float(demand.width) <= var.c,
             name=f"makespan_d{d}",
         )
     logger.debug("Makespan constraints added: %d", len(instance.demands))
@@ -183,11 +183,11 @@ def _add_pair_non_overlap(
         o = var.o[(d1, d2)]
 
         model.add_linear_constraint(
-            var.l[d1] + w1 <= var.l[d2] + f * (1.0 - o) + f * (1.0 - s),
+            var.left_slot[d1] + w1 <= var.left_slot[d2] + f * (1.0 - o) + f * (1.0 - s),
             name=f"noov_fwd_d{d1}_d{d2}",
         )
         model.add_linear_constraint(
-            var.l[d2] + w2 <= var.l[d1] + f * o + f * (1.0 - s),
+            var.left_slot[d2] + w2 <= var.left_slot[d1] + f * o + f * (1.0 - s),
             name=f"noov_bwd_d{d1}_d{d2}",
         )
         count += 2

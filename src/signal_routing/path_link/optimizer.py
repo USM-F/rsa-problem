@@ -85,17 +85,17 @@ def solve_path_link(
 
     num_paths = {d: len(ps) for d, ps in enumerate(demand_paths)}
     x = add_path_choice_variables(model, len(instance.demands), num_paths)
-    l = add_left_slot_variables(model, instance)
+    left_slot = add_left_slot_variables(model, instance)
     c = add_makespan_variable(model, instance)
     greedy_upper_bound = _apply_greedy_upper_bound(
-        instance, l, c, greedy_incumbent, logger=log
+        instance, left_slot, c, greedy_incumbent, logger=log
     )
 
     s, o = ({}, {})
     if flags["add_spectrum_non_overlap_constraints"] and idx.conflict_pairs:
         s, o = add_pair_variables(model, idx.conflict_pairs)
 
-    var = PathLinkVariables(x=x, l=l, s=s, o=o, c=c)
+    var = PathLinkVariables(x=x, left_slot=left_slot, s=s, o=o, c=c)
 
     add_exactly_one_path(model, instance, var, idx)
     if flags["add_makespan_constraints"]:
@@ -269,7 +269,7 @@ def _build_demand_solution(
 ) -> Dict[str, Any]:
     """Extract per-demand routing and spectrum decisions."""
     demand = instance.demands[d]
-    l_val = int(round(values.get(var.l[d], 0.0)))
+    left_slot_val = int(round(values.get(var.left_slot[d], 0.0)))
 
     chosen = _choose_path_index(d, len(paths), var, values)
     arcs = list(paths[chosen].arcs) if 0 <= chosen < len(paths) else []
@@ -279,8 +279,8 @@ def _build_demand_solution(
         "source": demand.source,
         "target": demand.target,
         "width": demand.width,
-        "left_slot": l_val,
-        "slots": list(range(l_val, l_val + demand.width)),
+        "left_slot": left_slot_val,
+        "slots": list(range(left_slot_val, left_slot_val + demand.width)),
         "arcs": arcs,
     }
 
@@ -304,7 +304,7 @@ def _choose_path_index(
 
 def _apply_greedy_upper_bound(
     instance: RsaInstance,
-    l: Dict[int, mathopt.Variable],
+    left_slot: Dict[int, mathopt.Variable],
     c: mathopt.Variable,
     greedy_incumbent: Optional[Any],
     *,
@@ -318,8 +318,8 @@ def _apply_greedy_upper_bound(
     upper_bound = int(greedy_incumbent.spectrum_size)
     c.upper_bound = min(float(c.upper_bound), float(upper_bound))
     for d, demand in enumerate(instance.demands):
-        l[d].upper_bound = min(
-            float(l[d].upper_bound), float(upper_bound - demand.width)
+        left_slot[d].upper_bound = min(
+            float(left_slot[d].upper_bound), float(upper_bound - demand.width)
         )
 
     logger.info("Greedy upper bound applied: c<=%d", upper_bound)
