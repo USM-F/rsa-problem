@@ -11,6 +11,7 @@ from scipy.spatial.distance import squareform
 from src.path_generators.shortest_paths import get_k_shortest_paths
 from .utils import nodes_to_arcs, validate_endpoints
 from .all_simple_paths import RoutePath
+from src.helpers.graph import DirectedGraph
 
 logger = logging.getLogger("rsa")
 
@@ -89,3 +90,44 @@ def get_k_paths_clustering(
                 selected_indices.add(i)
 
     return final_paths
+
+
+def generate_clustered_paths(
+    graph: DirectedGraph,
+    source: int,
+    target: int,
+    *,
+    max_paths: int,
+    pool_size: int = 50,
+    linkage_method: str = "average",
+    log: Optional[logging.Logger] = None,
+) -> List[RoutePath]:
+    """Generate diverse paths using Mori & Shigeno clustering heuristic."""
+    lg = log or logger
+    validate_endpoints(graph, source, target)
+    if int(max_paths) <= 0:
+        return []
+
+    edges = [(a.tail, a.head) for a in graph.arcs]
+
+    nodes_paths = get_k_paths_clustering(
+        edge_list=edges,
+        source=int(source),
+        target=int(target),
+        k=int(max_paths),
+        pool_size=int(pool_size),
+        linkage_method=str(linkage_method),
+    )
+
+    out = [RoutePath(nodes=tuple(p), arcs=nodes_to_arcs(p)) for p in nodes_paths]
+
+    lg.info(
+        "Generated clustered paths: %d (source=%d target=%d max_paths=%d pool=%d linkage=%s)",
+        len(out),
+        int(source),
+        int(target),
+        int(max_paths),
+        int(pool_size),
+        str(linkage_method),
+    )
+    return out

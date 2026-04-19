@@ -14,7 +14,12 @@ from src.helpers.config_access import (
     optional_str,
 )
 from src.helpers.graph import DirectedGraph
-from src.path_generators import all_simple_paths, penalized_paths, shortest_paths
+from src.path_generators import (
+    all_simple_paths,
+    penalized_paths,
+    shortest_paths,
+    clustered_paths,
+)
 from src.path_generators.all_simple_paths import RoutePath
 from src.path_generators.paths_json import load_paths_json
 from src.signal_routing.instance import Demand, RsaInstance
@@ -43,6 +48,8 @@ def generate_candidate_paths(
     max_paths = optional_int(cfg, "model.path_link.max_paths", default=8)
     max_hops = optional_int_or_none(cfg, "model.path_link.max_hops", default=None)
     disjoint = optional_bool(cfg, "model.path_link.disjoint", default=False)
+    pool_size = optional_int(cfg, "model.path_link.pool_size", default=50)
+    linkage = optional_str(cfg, "model.path_link.linkage", default="average")
 
     if gen in ("json", "from_json"):
         raw_by_demand = _load_raw_paths_from_json(
@@ -69,6 +76,8 @@ def generate_candidate_paths(
             max_paths=max_paths,
             max_hops=max_hops,
             disjoint=disjoint,
+            pool_size=pool_size,
+            linkage=linkage,
             log=lg,
         )
         cand = tuple(_convert_paths(raw, arc_to_idx, demand_id=dem.demand_id))
@@ -172,6 +181,8 @@ def _generate_for_demand(
     max_paths: int,
     max_hops: Optional[int],
     disjoint: bool,
+    pool_size: int,
+    linkage: str,
     log: logging.Logger,
 ):
     """Generate raw Path objects from path_generators."""
@@ -208,6 +219,18 @@ def _generate_for_demand(
             penalty_mode=mode,
             log=log,
         )
+
+    if generator == "clustered":
+        return clustered_paths.generate_clustered_paths(
+            graph,
+            source,
+            target,
+            max_paths=int(max_paths),
+            pool_size=int(pool_size),
+            linkage_method=linkage,
+            log=log,
+        )
+
     raise ValueError(f"Unknown model.path_link.generator: {generator!r}.")
 
 
