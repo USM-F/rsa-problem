@@ -1,3 +1,8 @@
+"""
+Clustered paths by Mori & Shigeno
+https://www.sciencedirect.com/science/article/pii/S1573427725000335
+"""
+
 import logging
 import numpy as np
 from typing import List, Tuple, Optional
