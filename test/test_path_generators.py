@@ -5,6 +5,7 @@ from typing import List, Tuple, Set
 
 import src.path_generators.shortest_paths as sp
 import src.path_generators.penalized_paths as pp
+import src.path_generators.clustered_paths as cp
 
 
 def _edges_of_path(path: List[int]) -> Set[Tuple[int, int]]:
@@ -569,3 +570,85 @@ class TestGetKPathsMultiplicativePenalty(unittest.TestCase):
         self.assertEqual(len(paths), 2)
         self.assertEqual(paths[0], [0, 1, 2])
         self.assertEqual(paths[1], [0, 3, 4, 5, 6, 7, 8, 2])
+
+
+class TestPathClustering(unittest.TestCase):
+
+    def test_calculate_path_similarity(self):
+        """Tests the Mori & Shigeno similarity metric calculation."""
+        # Identical paths
+        p1 = [0, 1, 2, 3]
+        self.assertEqual(cp.calculate_path_similarity(p1, p1), 1.0)
+
+        # Disjoint paths
+        p2 = [0, 4, 5, 3]
+        self.assertEqual(cp.calculate_path_similarity(p1, p2), 0.0)
+
+        # Partially overlapping (1 shared edge out of 3)
+        p3 = [0, 1, 4, 3]
+        self.assertAlmostEqual(cp.calculate_path_similarity(p1, p3), 1.0 / 3.0)
+
+        # Subset path
+        p4 = [0, 1]
+        self.assertAlmostEqual(cp.calculate_path_similarity(p1, p4), 1.0)
+
+    def test_clustering_variants(self):
+        """Tests 'average', 'single', and 'complete' linkage modes."""
+        edges = [(0, 1), (1, 2), (2, 3), (0, 4), (4, 3), (0, 5), (5, 3)]
+        modes = ["average", "single", "complete"]
+
+        for mode in modes:
+            with self.subTest(mode=mode):
+                paths = cp.get_k_paths_clustering(
+                    edges, 0, 3, k=2, pool_size=10, linkage_method=mode
+                )
+                self.assertGreater(len(paths), 0)
+                self.assertLessEqual(len(paths), 2)
+                for p in paths:
+                    _assert_path_valid(self, edges, p, 0, 3)
+                    _assert_path_simple(self, p)
+
+    def test_clustering_diversity(self):
+        """
+        Critical Test: Ensure Clustering picks a diverse path over a slightly shorter redundant one.
+        Standard kSP (k=2) would pick P1 and P2.
+        Clustering (k=2) should pick P1 and P3 because P1 and P2 are too similar.
+        """
+        edges = [
+            (0, 1),
+            (1, 2),
+            (2, 3),  # P1 (Shortest)
+            (0, 1),
+            (1, 4),
+            (4, 3),  # P2 (Shortest, but shares edge 0-1 with P1)
+            (0, 5),
+            (5, 6),
+            (6, 3),  # P3 (Slightly longer, but 100% disjoint)
+        ]
+
+        # We ask for 2 paths out of a pool of 3
+        paths = cp.get_k_paths_clustering(edges, 0, 3, k=2, pool_size=3)
+        path_tuples = [tuple(p) for p in paths]
+
+        # Diversity check: P3 must be included
+        self.assertIn(
+            (0, 5, 6, 3), path_tuples, "Clustering failed to select the diverse path P3"
+        )
+        self.assertEqual(len(paths), 2)
+
+    def test_clustering_returns_empty_if_no_path(self):
+        edges = [(0, 1), (2, 3)]  # Disconnected
+        paths = cp.get_k_paths_clustering(edges, 0, 3, 2)
+        self.assertEqual(paths, [])
+
+    def test_clustering_k_nonpositive(self):
+        edges = [(0, 1), (1, 2)]
+        self.assertEqual(cp.get_k_paths_clustering(edges, 0, 2, 0), [])
+        self.assertEqual(cp.get_k_paths_clustering(edges, 0, 2, -5), [])
+
+    def test_clustering_k_greater_than_pool_or_available_paths(self):
+        edges = [(0, 1), (1, 2)]
+        # Requesting 5 paths when only 1 exists
+        paths = cp.get_k_paths_clustering(edges, 0, 2, 5, pool_size=3)
+        self.assertEqual(len(paths), 1)
+        self.assertEqual(paths[0], [0, 1, 2])
