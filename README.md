@@ -42,6 +42,7 @@ pip install -r requirements.txt
 | Package | Role |
 |---|---|
 | `ortools==9.15.6755` | OR-Tools with MathOpt (CP-SAT, SCIP backends) |
+| `scipy==1.17.1` | Used for Path Clustering (Mori & Shigeno method) |
 | `hydra-core>=1.3,<2.0` | YAML config loading and override merging |
 | `omegaconf>=2.3,<3.0` | Config object management |
 | `PyYAML>=6.0,<7.0` | YAML parsing |
@@ -147,8 +148,10 @@ model:
   path_link:
     generator: shortest     # Path algorithm: shortest | all_simple | penalized | json
     max_paths: 8            # Maximum candidate paths per demand (Yen's K)
-    max_hops: null          # Maximum hops per path; null = unlimited
+    max_hops: null          # Maximum hops per path; nusll = unlimited
     disjoint: false         # Require arc-disjoint candidate paths
+    pool_size: 50           # Pool size for 'clustered' generator
+    linkage: average        # Linkage for 'clustered': average | single | complete
 
 run:
   root_dir: runs        # Parent directory for all run outputs
@@ -243,10 +246,13 @@ io:
 | `--add-makespan-constraints` / `--no-...` | enabled | Makespan |
 | `--add-spectrum-size-of` / `--no-...` | enabled | Primary objective |
 | `--add-path-length-of` / `--no-...` | disabled | Secondary objective |
-| `--path-generator TYPE` | `shortest` | Path algorithm: `shortest`, `all_simple` |
+| `--path-generator TYPE` | `shortest` | Path algorithm: `shortest`, `all_simple`, `penalized_additive`, `penalized_multiplicative`, `clustered` |
 | `--path-max-paths N` | `8` | Maximum candidate paths per demand |
 | `--path-max-hops N` | unlimited | Maximum hops per path (`-1` = unlimited) |
 | `--path-disjoint` / `--path-not-disjoint` | not disjoint | Require arc-disjoint paths |
+| `--path-pool-size N` | `50` | Pool size for `clustered` generator |
+| `--path-linkage MODE` | `average` | Linkage for `clustered`: `average`, `single`, `complete` |
+
 
 ### Help
 
@@ -386,6 +392,7 @@ The path-link model pre-generates a candidate set of paths for each demand and c
 | `shortest` | K-shortest paths via Yen's algorithm |
 | `all_simple` | All simple (cycle-free) paths by DFS enumeration |
 | `penalized` | Shortest paths with arc-penalization to diversify |
+| `clustered` | Path selection using Mori & Shigeno's clustering method |
 | `json` | Paths loaded from an external JSON file |
 
 **Variables:**
@@ -419,6 +426,7 @@ Path generation is used by the path-link formulation and various utilities.
 | K-shortest (Yen's) | `shortest` | Yen's algorithm | Diverse shortest paths; configurable K via `max_paths` |
 | All simple paths | `all_simple` | DFS with cycle detection | Exhaustive; may be large for dense graphs |
 | Penalized paths | `penalized` | Iterative Dijkstra with penalization | Produces diversity without full enumeration |
+| Path Clustering | `clustered` | Hierarchical Clustering | Based on Mori & Shigeno (2025). Selects the shortest path from $K$ structural clusters |
 | JSON | `json` | Load from file | Inject externally computed paths |
 
 Control options:

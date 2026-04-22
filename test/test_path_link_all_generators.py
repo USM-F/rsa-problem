@@ -132,6 +132,15 @@ class TestPathLinkWithPenalizedMultiplicativePaths(unittest.TestCase):
         _solve_and_check(self, cfg, instance, _GRAPH_PATH, _REQUEST_PATH)
 
 
+class TestPathLinkWithClusteredPaths(unittest.TestCase):
+    """Path-link model solved with the 'clustered' generator."""
+
+    def test_clustered_feasible(self):
+        instance, _ = load_instance(_REQUEST_PATH, _GRAPH_PATH)
+        cfg = _make_cfg("clustered")
+        _solve_and_check(self, cfg, instance, _GRAPH_PATH, _REQUEST_PATH)
+
+
 class TestPathLinkGeneratorsConsistency(unittest.TestCase):
     """All generators produce solutions on the same instance; all must be feasible."""
 
@@ -140,6 +149,7 @@ class TestPathLinkGeneratorsConsistency(unittest.TestCase):
         "all_simple",
         "penalized_additive",
         "penalized_multiplicative",
+        "clustered",
     ]
 
     def test_all_generators_feasible(self):
