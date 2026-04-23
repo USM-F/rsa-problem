@@ -43,7 +43,7 @@ class TestAllSimplePaths(unittest.TestCase):
         )
         paths = generate_all_simple_paths(g, 1, 4)
         nodes = [list(p.nodes) for p in paths]
-        self.assertEqual(nodes, [[1, 2, 3, 4], [1, 2, 4], [1, 3, 4]])
+        self.assertEqual(nodes, [[1, 2, 4], [1, 3, 4], [1, 2, 3, 4]])
 
     def test_generate_all_simple_paths_max_paths(self):
         g = _build_graph(
@@ -57,7 +57,7 @@ class TestAllSimplePaths(unittest.TestCase):
             ],
         )
         paths = generate_all_simple_paths(g, 1, 4, max_paths=2)
-        self.assertEqual([list(p.nodes) for p in paths], [[1, 2, 3, 4], [1, 2, 4]])
+        self.assertEqual([list(p.nodes) for p in paths], [[1, 2, 4], [1, 3, 4]])
 
     def test_generate_all_simple_paths_no_path(self):
         g = _build_graph(4, arcs=[(1, 2), (2, 3)])

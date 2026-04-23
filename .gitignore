@@ -5,6 +5,9 @@
 venv/
 
 runs/
-experiments/data/request_data
+experiments/data/
+experiments/benchmark_results/
+experiments/benchmark_node_link_results/
+experiments/benchmark_path_link_results/
 config/
 .vscode

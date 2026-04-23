@@ -24,6 +24,10 @@ class PathLinkIndex:
     arc_to_paths: Tuple[Dict[int, Tuple[int, ...]], ...]
     demands_by_arc: Dict[int, Tuple[int, ...]]
     conflict_pairs: Tuple[Tuple[int, int], ...]
+    conflict_paths_by_pair: Dict[Tuple[int, int], Tuple[Tuple[int, ...], ...]]
+    num_share_activation_rows: int
+    num_share_upper_bound_rows: int
+    num_non_overlap_rows: int
 
 
 def build_index(
@@ -44,6 +48,12 @@ def build_index(
 
     demands_by_arc_t = {e: tuple(sorted(set(ds))) for e, ds in demands_by_arc.items()}
     conflict_pairs = _build_conflict_pairs(demands_by_arc_t)
+    conflict_paths_by_pair = _build_conflicting_paths_by_pair(
+        demand_paths, conflict_pairs
+    )
+    num_share_activation_rows = _count_share_activation_rows(demands_by_arc_t)
+    num_share_upper_bound_rows = sum(len(demand_paths[d1]) for d1, _ in conflict_pairs)
+    num_non_overlap_rows = 2 * len(conflict_pairs)
 
     return PathLinkIndex(
         demand_paths=demand_paths,
@@ -52,6 +62,10 @@ def build_index(
         ),
         demands_by_arc=demands_by_arc_t,
         conflict_pairs=conflict_pairs,
+        conflict_paths_by_pair=conflict_paths_by_pair,
+        num_share_activation_rows=num_share_activation_rows,
+        num_share_upper_bound_rows=num_share_upper_bound_rows,
+        num_non_overlap_rows=num_non_overlap_rows,
     )
 
 
@@ -76,7 +90,7 @@ def add_makespan(
     """Add c >= l[d] + w[d] constraints."""
     for d, demand in enumerate(instance.demands):
         model.add_linear_constraint(
-            var.l[d] + float(demand.width) <= var.c,
+            var.left_slot[d] + float(demand.width) <= var.c,
             name=f"makespan_d{d}",
         )
     logger.debug("Makespan constraints added: %d", len(instance.demands))
@@ -97,11 +111,31 @@ def add_share_activation_and_non_overlap(
     widths = [float(d.width) for d in instance.demands]
 
     usage_cache: Dict[Tuple[int, int], mathopt.LinearExpression] = {}
-    share_cnt = _add_share_activation(model, var, idx, usage_cache)
+    share_lb_cnt = _add_share_activation(model, var, idx, usage_cache)
+    share_ub_cnt = add_share_upper_bounds(model, var, idx)
     noov_cnt = _add_pair_non_overlap(model, var, idx.conflict_pairs, widths, f)
 
-    logger.debug("Share activation constraints added: %d", share_cnt)
+    logger.debug("Share activation lower bounds added: %d", share_lb_cnt)
+    logger.debug("Share activation upper bounds added: %d", share_ub_cnt)
     logger.debug("Non-overlap constraints added: %d", noov_cnt)
+
+
+def add_share_upper_bounds(
+    model: mathopt.Model,
+    var: PathLinkVariables,
+    idx: PathLinkIndex,
+) -> int:
+    """Add one-sided upper bounds making s[d1,d2] exact on selected paths."""
+    count = 0
+    for (d1, d2), conflict_paths in idx.conflict_paths_by_pair.items():
+        s = var.s[(d1, d2)]
+        for p, qs in enumerate(conflict_paths):
+            rhs = 1.0 - var.x[(d1, p)]
+            if qs:
+                rhs += sum(var.x[(d2, q)] for q in qs)
+            model.add_linear_constraint(s <= rhs, name=f"share_ub_d{d1}_p{p}_d{d2}")
+            count += 1
+    return count
 
 
 def _add_share_activation(
@@ -147,11 +181,11 @@ def _add_pair_non_overlap(
         o = var.o[(d1, d2)]
 
         model.add_linear_constraint(
-            var.l[d1] + w1 <= var.l[d2] + f * (1.0 - o) + f * (1.0 - s),
+            var.left_slot[d1] + w1 <= var.left_slot[d2] + f * (1.0 - o) + f * (1.0 - s),
             name=f"noov_fwd_d{d1}_d{d2}",
         )
         model.add_linear_constraint(
-            var.l[d2] + w2 <= var.l[d1] + f * o + f * (1.0 - s),
+            var.left_slot[d2] + w2 <= var.left_slot[d1] + f * o + f * (1.0 - s),
             name=f"noov_bwd_d{d1}_d{d2}",
         )
         count += 2
@@ -186,3 +220,35 @@ def _build_conflict_pairs(
         for d1, d2 in itertools.combinations(demands, 2):
             pairs.add((int(d1), int(d2)))
     return tuple(sorted(pairs))
+
+
+def _build_conflicting_paths_by_pair(
+    demand_paths: Tuple[Tuple[PathCandidate, ...], ...],
+    conflict_pairs: Tuple[Tuple[int, int], ...],
+) -> Dict[Tuple[int, int], Tuple[Tuple[int, ...], ...]]:
+    """Map each conflict pair to the conflicting paths of its first demand."""
+    path_arc_sets = tuple(
+        tuple(frozenset(p.arc_idx) for p in paths) for paths in demand_paths
+    )
+    out: Dict[Tuple[int, int], Tuple[Tuple[int, ...], ...]] = {}
+
+    for d1, d2 in conflict_pairs:
+        d2_sets = path_arc_sets[d2]
+        out[(d1, d2)] = tuple(
+            tuple(
+                q for q, q_arcs in enumerate(d2_sets) if not p_arcs.isdisjoint(q_arcs)
+            )
+            for p_arcs in path_arc_sets[d1]
+        )
+
+    return out
+
+
+def _count_share_activation_rows(demands_by_arc: Dict[int, Tuple[int, ...]]) -> int:
+    """Count lower-bound share rows implied by the arc-demand index."""
+    count = 0
+    for demands in demands_by_arc.values():
+        n = len(demands)
+        if n > 1:
+            count += n * (n - 1) // 2
+    return count

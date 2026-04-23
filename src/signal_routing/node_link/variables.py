@@ -18,7 +18,7 @@ class NodeLinkVariables:
     """Container for node-link MILP variables."""
 
     y: Dict[Tuple[int, int], mathopt.Variable]
-    l: Dict[int, mathopt.Variable]
+    left_slot: Dict[int, mathopt.Variable]
     o: Dict[Tuple[int, int], mathopt.Variable]
     c: mathopt.Variable
 

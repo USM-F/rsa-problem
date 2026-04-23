@@ -64,7 +64,7 @@ def solve_node_link(
 
     var = NodeLinkVariables(
         y=add_flow_variables(model, instance),
-        l=add_left_slot_variables(model, instance),
+        left_slot=add_left_slot_variables(model, instance),
         o=(
             add_ordering_variables(model, instance)
             if flags["add_spectrum_non_overlap_constraints"]
@@ -86,7 +86,7 @@ def solve_node_link(
     solver_type = parse_solver_type(solver_type_str)
 
     show_solver_output = required_bool(cfg, "solver.enable_output")
-    params = build_solve_params(cfg, emit_solver_output=True)
+    params = build_solve_params(cfg, emit_solver_output=show_solver_output)
     capture_level = logging.INFO if show_solver_output else logging.DEBUG
 
     if not flags["add_path_length_of"] and not flags["add_degree_constraints"]:
@@ -104,7 +104,7 @@ def solve_node_link(
     with ResourceMonitor() as mon:
         with capture_solver_output(
             log,
-            enabled=True,
+            enabled=show_solver_output,
             level=capture_level,
             prefix="solver | ",
         ):
@@ -255,7 +255,7 @@ def _build_demand_solution(
 ) -> Dict[str, Any]:
     """Extract per-demand routing and spectrum decisions."""
     demand = instance.demands[d]
-    l_val = int(round(values.get(var.l[d], 0.0)))
+    left_slot_val = int(round(values.get(var.left_slot[d], 0.0)))
 
     used_arcs_idx = [
         e
@@ -269,8 +269,8 @@ def _build_demand_solution(
         "source": demand.source,
         "target": demand.target,
         "width": demand.width,
-        "left_slot": l_val,
-        "slots": list(range(l_val, l_val + demand.width)),
+        "left_slot": left_slot_val,
+        "slots": list(range(left_slot_val, left_slot_val + demand.width)),
         "arcs": arcs,
     }
 

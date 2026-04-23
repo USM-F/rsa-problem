@@ -6,8 +6,6 @@ import argparse
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-from src.signal_routing.routing import run_solve
-
 
 def main(argv: Optional[List[str]] = None) -> None:
     """Run the RSA CLI."""
@@ -27,6 +25,8 @@ def main(argv: Optional[List[str]] = None) -> None:
                 overrides.append("run.tag=path_link")
         else:
             formulation = None
+
+        from src.signal_routing.routing import run_solve
 
         exit_code = run_solve(
             overrides=overrides,
